@@ -23,37 +23,37 @@
       "name": "council-implement",
       "kind": "skill",
       "origin": "first-party",
-      "compat": { "claude": true, "codex": false, "note": "Dispatches experts through Claude Code's Task tool and tracks progress with TodoWrite; not verified under Codex." }
+      "compat": { "claude": true, "codex": true, "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools." }
     },
     {
       "name": "council-implement-aura",
       "kind": "skill",
       "origin": "first-party",
-      "compat": { "claude": true, "codex": false, "note": "Dispatches experts through Claude Code's Task tool and tracks progress with TodoWrite; not verified under Codex." }
+      "compat": { "claude": true, "codex": true, "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools." }
     },
     {
       "name": "council-plan",
       "kind": "skill",
       "origin": "first-party",
-      "compat": { "claude": true, "codex": false, "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex." }
+      "compat": { "claude": true, "codex": true, "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools." }
     },
     {
       "name": "council-plan-aura",
       "kind": "skill",
       "origin": "first-party",
-      "compat": { "claude": true, "codex": false, "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex." }
+      "compat": { "claude": true, "codex": true, "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools." }
     },
     {
       "name": "council-review",
       "kind": "skill",
       "origin": "first-party",
-      "compat": { "claude": true, "codex": false, "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex." }
+      "compat": { "claude": true, "codex": true, "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools." }
     },
     {
       "name": "council-review-aura",
       "kind": "skill",
       "origin": "first-party",
-      "compat": { "claude": true, "codex": false, "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex." }
+      "compat": { "claude": true, "codex": true, "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools." }
     },
     {
       "name": "taste-skill",

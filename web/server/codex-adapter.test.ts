@@ -4264,6 +4264,53 @@ describe("CodexAdapter with ICodexTransport", () => {
     return { mock, adapter, messages };
   }
 
+  it.each(["plan", "implement", "review", "plan-aura", "implement-aura", "review-aura"])(
+    "resolves /council-%s in the session workspace and sends the explicit skill",
+    async (phase) => {
+      const { mock, adapter } = await initAdapter();
+      const name = `council-${phase}`;
+      const path = `/tmp/.agents/skills/${name}/SKILL.md`;
+      const content = `/${name} Handle the scoped task`;
+      adapter.sendBrowserMessage({ type: "user_message", content });
+      await vi.waitFor(() => expect(mock.calls[3]).toEqual({ method: "skills/list", params: { cwds: ["/tmp"] } }));
+      mock.resolveCall(4, { data: [{ cwd: "/tmp", skills: [
+        { name, path: `/home/user/.codex/skills/${name}/SKILL.md`, enabled: true, scope: "user" },
+        { name, path, enabled: true, scope: "repo" },
+      ] }] });
+      await vi.waitFor(() => expect(mock.calls[4]?.method).toBe("turn/start"));
+      expect(mock.calls[4].params.input).toEqual([{ type: "text", text: content }, { type: "skill", name, path }]);
+      mock.resolveCall(5, { turn: { id: "council-turn" } });
+    },
+  );
+
+  it("explains a missing or disabled Council skill without starting an ordinary turn", async () => {
+    const { mock, adapter, messages } = await initAdapter();
+    adapter.sendBrowserMessage({ type: "user_message", content: "/council-plan Build a plan" });
+    await vi.waitFor(() => expect(mock.calls[3]?.method).toBe("skills/list"));
+    mock.resolveCall(4, { data: [{ cwd: "/tmp", skills: [
+      { name: "council-plan", path: "/tmp/council-plan/SKILL.md", enabled: false },
+    ] }] });
+    await vi.waitFor(() => expect(messages).toContainEqual(expect.objectContaining({
+      type: "error", message: expect.stringContaining("/council-plan is unavailable"),
+    })));
+    expect(mock.calls.some(call => call.method === "turn/start")).toBe(false);
+  });
+
+  it("accepts the recorded Codex read-state shape and warns on unknown shapes", async () => {
+    const { mock, messages } = await initAdapter();
+    // Sanitized from the CLI frame that triggered the screenshot warning.
+    mock.pushNotification("thread/readState/changed", {
+      threadId: "thr_init", readState: { revision: "rev-1", firstUnread: { type: "turn", turnId: "turn-1" } },
+    });
+    expect(messages.some(message => message.type === "error")).toBe(false);
+    mock.pushNotification("thread/readState/changed", {
+      threadId: "thr_init", readState: { revision: "rev-2", firstUnread: { type: "unsupported" } },
+    });
+    expect(messages).toContainEqual(expect.objectContaining({
+      type: "error", message: expect.stringContaining("thread/readState/changed"),
+    }));
+  });
+
   // ─── isReadyForServerFrame — council-wake send-readiness gate (Fix #3) ──────
   // Regression for the live-test 2026-06-14 failure: codex flips `connected`
   // true after the `initialize` round-trip but BEFORE `thread/start` assigns a

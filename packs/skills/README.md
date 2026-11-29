@@ -62,7 +62,9 @@ generated from it, `vendor-lock.json` and the tree, and CI fails when it is stal
   against the user's skills on both the dir name and the SKILL.md `name:`; the
   user's skill always wins.
 - **compat.** A `false` Claude/Codex flag carries a note. The council dispatchers are
-  `codex: false` until they are run under Codex (they rely on the Task tool).
+  also support Codex. Aura looks up the exact slash command in the session's
+  native skill list and sends it as an explicit skill input. The workspace
+  skill wins when a shipped copy has the same name.
 
 ## Transition (until Phase B of `specs/uiux-agent-enrichment.md`)
 
