@@ -6,6 +6,29 @@ description: Execute a Carmack Council plan task by task for the Aura Companion 
 
 # Carmack Council Implementer — Aura Companion variant
 
+## Tool mapping for Codex
+
+In a Codex session, follow the same phases and deliverables below using the
+available Codex tools. References to Claude tool names are mapped as follows:
+
+- `Task`: dispatch independent advisors with the available subagent tool
+  (such as `spawn_agent`). Give each the selected expert's prompt and the
+  same scope and reference evidence. Use the session's model defaults and
+  wait for all requested results before synthesis. Advisors for plan and review
+  are read-only with respect to project source. If subagents are unavailable,
+  do the lenses sequentially and label the result as a single-agent pass.
+- `AskUserQuestion`: use the available interactive question tool. If it is
+  unavailable and the answer matters, ask in chat and end the turn until
+  the user answers.
+- `TodoWrite`: use the available plan/task tool or keep the task state in
+  the implementation log. Read, search, edit and run checks using the
+  corresponding Codex tools within the session's approvals.
+
+Keep the catalog selection, evidence requirements and phase boundaries below.
+A plan invocation alone stops at a plan. Only report checks and independent
+reviews that actually ran. In a solo session, skip the observer checkpoint
+when the session has no Council group.
+
 **Catalog root (`$CATALOG`).** The expert catalog lives at `${AURA_COUNCIL_CATALOG_DIR:-$HOME/.claude/skills/_council-experts}`:
 Aura Companion sets `AURA_COUNCIL_CATALOG_DIR` to the catalog this session should use (the
 one it ships, or your own wherever the CLI found it); outside Aura the old

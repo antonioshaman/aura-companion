@@ -191,6 +191,7 @@ const OBSERVER_WAKE_COMPLETION_WATCHDOG_MS = 360_000;
 // ─── Adapter Options ──────────────────────────────────────────────────────────
 
 export interface CodexAdapterOptions {
+  councilSkillsEnabled?: boolean;
   model?: string;
   cwd?: string;
   /** Runtime cwd for Codex RPC calls. Falls back to `cwd` when omitted. */
@@ -540,6 +541,11 @@ export class StdioTransport implements ICodexTransport {
 }
 
 // ─── Codex Adapter ────────────────────────────────────────────────────────────
+
+type CodexTurnInput =
+  | { type: "text"; text: string }
+  | { type: "image"; url: string }
+  | { type: "skill"; name: string; path: string };
 
 export class CodexAdapter implements IBackendAdapter {
   /** Epoch ms of the last inbound notification/request from codex (0 = none yet). */
@@ -1071,7 +1077,7 @@ export class CodexAdapter implements IBackendAdapter {
     this.observerWakeTurnId = null;
     this.observerPendingCompletedTurnId = null;
     this.armObserverWakeWatchdog();
-    const input = [{ type: "text", text: content }] satisfies Array<{ type: string; text?: string; url?: string }>;
+    const input = [{ type: "text", text: content }] satisfies CodexTurnInput[];
     void this.startTurn(input, {
       origin: "server:council-wake",
       onSuccess: (turnId) => {
@@ -1716,6 +1722,27 @@ export class CodexAdapter implements IBackendAdapter {
 
   // ── Outgoing message handlers ───────────────────────────────────────────
 
+  private async resolveCouncilSkill(content: string): Promise<{ type: "skill"; name: string; path: string } | undefined> {
+    const name = /^\s*\/(council-(?:plan|implement|review)(?:-aura)?)(?=\s|$)/i.exec(content)?.[1]?.toLowerCase();
+    if (!name) return;
+    if (this.options.councilSkillsEnabled === false) throw new Error("Council skills are disabled for this session.");
+    const cwd = this.getExecutionCwd();
+    const response = await this.callAfterNotInitializedRetry("skills/list",
+      () => this.transport.call("skills/list", { cwds: [cwd] }, 10_000));
+    const data = (response as { data?: unknown } | null)?.data;
+    const skills = Array.isArray(data) ? data.find(entry => entry?.cwd === cwd)?.skills : undefined;
+    if (Array.isArray(skills)) {
+      const matches = skills.filter(skill => skill?.name === name && skill.enabled === true &&
+        typeof skill.path === "string" && skill.path.length > 0);
+      // The shipped user-scope copy must not shadow the workspace's own skill.
+      const local = matches.filter(skill => skill.scope === "repo");
+      const candidates = local.length > 0 ? local : matches;
+      if (candidates.length === 1) return { type: "skill", name, path: candidates[0].path };
+      if (candidates.length > 1) throw new Error(`Multiple enabled /${name} skills were found. Disable the duplicate in Codex and retry.`);
+    }
+    throw new Error(`/${name} is unavailable in this Codex session. Start a new session with Aura's toolkit enabled, or use Claude Code.`);
+  }
+
   private async handleOutgoingUserMessage(
     msg: { type: "user_message"; content: string; images?: { media_type: string; data: string }[] },
   ): Promise<void> {
@@ -1724,7 +1751,7 @@ export class CodexAdapter implements IBackendAdapter {
       return;
     }
 
-    const input: Array<{ type: string; text?: string; url?: string }> = [];
+    const input: CodexTurnInput[] = [];
 
     // Add images if present
     if (msg.images?.length) {
@@ -1740,6 +1767,8 @@ export class CodexAdapter implements IBackendAdapter {
     input.push({ type: "text", text: msg.content });
 
     try {
+      const skill = await this.resolveCouncilSkill(msg.content);
+      if (skill) input.push(skill);
       await this.startTurn(input, {
         onSuccess: (turnId) => {
           this.currentTurnId = turnId;
@@ -1815,7 +1844,7 @@ export class CodexAdapter implements IBackendAdapter {
   }
 
   private buildTurnStartParams(
-    input: Array<{ type: string; text?: string; url?: string }>,
+    input: CodexTurnInput[],
   ): Record<string, unknown> {
     const turnParams: Record<string, unknown> = {
       threadId: this.threadId,
@@ -1832,7 +1861,7 @@ export class CodexAdapter implements IBackendAdapter {
   }
 
   private async startTurn(
-    input: Array<{ type: string; text?: string; url?: string }>,
+    input: CodexTurnInput[],
     opts?: {
       origin?: RecordingOrigin;
       onSuccess?: (turnId: string) => void;
@@ -2222,6 +2251,16 @@ export class CodexAdapter implements IBackendAdapter {
       case "thread/goal/updated":
         // Thread metadata changed upstream; Aura keeps its own session labels.
         break;
+      case "thread/readState/changed": {
+        const state = params.readState as { revision?: unknown; firstUnread?: unknown } | undefined;
+        const pos = state?.firstUnread as { type?: unknown; turnId?: unknown } | null | undefined;
+        if (typeof params.threadId !== "string" || typeof state?.revision !== "string" ||
+            !(pos === null || pos?.type === "threadStart" || (pos?.type === "turn" && typeof pos.turnId === "string"))) {
+          this.reportProtocolDrift("notification", method, { payload: params });
+        }
+        // Codex's durable unread cursor is separate from Aura's browser state.
+        break;
+      }
       case "thread/compacted":
         this.handleThreadCompacted(params);
         break;

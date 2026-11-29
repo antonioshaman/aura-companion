@@ -367,7 +367,7 @@ attested:
   - path: _council-experts/willison/review.md
     sha256: 25787f30c6cd4ffcbfb5c6ea5648e02cea5ad984b2292d68ec694834819087ee
   - path: council-implement-aura/SKILL.md
-    sha256: 6e7d9eef806f94aa73d259b65c64dfea7653c2c0be0eaf763da5c878e58cd453
+    sha256: 24df3f36a1efdf30c840bf3e3ca46a72367531b7bd68f9b9c0b5d6e806308652
   - path: council-implement-aura/references/quality-a11y.md
     sha256: fa07bc59ef1dfd11eeb4c218e7e62097f14894bac01bb486caaee188573e5a73
   - path: council-implement-aura/references/quality-abramov.md
@@ -393,7 +393,7 @@ attested:
   - path: council-implement-aura/references/security.md
     sha256: 20710cfe59127d4db80b2b79226365fe5ac86320c7a57921541465ec65bee890
   - path: council-implement/SKILL.md
-    sha256: f2f4de8c20a82e5a9cf9b646b749bcdbf6e2f493945a9261c301f3f4ea99a812
+    sha256: fda3599c5a2adcdbe4484d59083302c73289569b4fe6dc486d38ae201412a4e2
   - path: council-implement/references/quality-backend.md
     sha256: 308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b
   - path: council-implement/references/quality-frontend.md
@@ -407,7 +407,7 @@ attested:
   - path: council-implement/references/security.md
     sha256: 4456d14484abcc4fc454391ba78af6b0972b1a51f4a09fc5b39320023784165f
   - path: council-plan-aura/SKILL.md
-    sha256: 92b9e1bb7f0295af90a0f39ab2c635c10709130ced3f44f3ea6f878ef0bb4211
+    sha256: 97a18c8bf62c47a578379d998ce5c85a422b447316890e788003478a90288bc7
   - path: council-plan-aura/references/quality-a11y.md
     sha256: fa07bc59ef1dfd11eeb4c218e7e62097f14894bac01bb486caaee188573e5a73
   - path: council-plan-aura/references/quality-backend.md
@@ -427,7 +427,7 @@ attested:
   - path: council-plan-aura/references/security.md
     sha256: 20710cfe59127d4db80b2b79226365fe5ac86320c7a57921541465ec65bee890
   - path: council-plan/SKILL.md
-    sha256: 4055697fef3e7025e69f8642aee174a90dfa21587368b9b1eb3901065f4915b5
+    sha256: 96ea3baaf67d11de4f0afb8ed931ada7e05349c0115b4e9e1bf457e1319a1cfd
   - path: council-plan/references/quality-backend.md
     sha256: 308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b
   - path: council-plan/references/quality-frontend.md
@@ -445,7 +445,7 @@ attested:
   - path: council-plan/references/security.md
     sha256: 4456d14484abcc4fc454391ba78af6b0972b1a51f4a09fc5b39320023784165f
   - path: council-review-aura/SKILL.md
-    sha256: 7ac935fd2f63225d5f8c559bc476042c81ca1727063e4f4a4d677b8ee7b73e62
+    sha256: d577a38853ca0f50b9e6f1aa48a7130fdb9c34980551de7f9c1875ef4a1d435d
   - path: council-review-aura/references/quality-a11y.md
     sha256: fa07bc59ef1dfd11eeb4c218e7e62097f14894bac01bb486caaee188573e5a73
   - path: council-review-aura/references/quality-backend.md
@@ -465,7 +465,7 @@ attested:
   - path: council-review-aura/references/security.md
     sha256: 20710cfe59127d4db80b2b79226365fe5ac86320c7a57921541465ec65bee890
   - path: council-review/SKILL.md
-    sha256: f3d38c60e442fd0ce8e29f3d2db4fe977d6e06cbe6b4a074ecb3386a91799f5f
+    sha256: c37fd47bffb425d4a49b4d8a03195b6b44fcc4350c22bf6dc35bd195559828f1
   - path: council-review/references/quality-backend.md
     sha256: 308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b
   - path: council-review/references/quality-frontend.md

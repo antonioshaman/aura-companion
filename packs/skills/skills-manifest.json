@@ -367,16 +367,16 @@
       },
       "compat": {
         "claude": true,
-        "codex": false,
-        "note": "Dispatches experts through Claude Code's Task tool and tracks progress with TodoWrite; not verified under Codex."
+        "codex": true,
+        "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools."
       },
       "ship": {
         "status": "ship",
         "reasons": []
       },
-      "digest": "3e38dd59920e667acd192d09269546868195bfd3c2692f2f053921b54445227e",
+      "digest": "bdca61ad9b59d2f0d2a8ff62e86e1f80a580051235614b4bef28f89fac5b4c21",
       "files": {
-        "SKILL.md": "f2f4de8c20a82e5a9cf9b646b749bcdbf6e2f493945a9261c301f3f4ea99a812",
+        "SKILL.md": "fda3599c5a2adcdbe4484d59083302c73289569b4fe6dc486d38ae201412a4e2",
         "manifest.json": "67d4f89910801770aa55a5b57c9399aa71d3f4f43bff22d6c3e5da096c48959f",
         "references/quality-backend.md": "308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b",
         "references/quality-brandur.md": "0ce46856de5ee0dc431219a992562eee2b15d11bb3d48b30eb86131247081ff4",
@@ -406,16 +406,16 @@
       },
       "compat": {
         "claude": true,
-        "codex": false,
-        "note": "Dispatches experts through Claude Code's Task tool and tracks progress with TodoWrite; not verified under Codex."
+        "codex": true,
+        "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools."
       },
       "ship": {
         "status": "ship",
         "reasons": []
       },
-      "digest": "50f10d8d63805587a283a7fe38ae3341d005c181b064fa7f7449b7018ac9d372",
+      "digest": "540e8acb7491f7d7a718409e72d378f338a31bd3fd4bcdfcbc6dcc77d568f654",
       "files": {
-        "SKILL.md": "6e7d9eef806f94aa73d259b65c64dfea7653c2c0be0eaf763da5c878e58cd453",
+        "SKILL.md": "24df3f36a1efdf30c840bf3e3ca46a72367531b7bd68f9b9c0b5d6e806308652",
         "references/quality-a11y.md": "fa07bc59ef1dfd11eeb4c218e7e62097f14894bac01bb486caaee188573e5a73",
         "references/quality-abramov.md": "02c3fe835cec96cc8e03709574f9e879a8073db751ea6f47d3385836865bc914",
         "references/quality-backend.md": "308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b",
@@ -446,16 +446,16 @@
       },
       "compat": {
         "claude": true,
-        "codex": false,
-        "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex."
+        "codex": true,
+        "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools."
       },
       "ship": {
         "status": "ship",
         "reasons": []
       },
-      "digest": "c7803ff39c9faae5e43c0eec1e9048a195de4c7d61a5ee11bd73f44d48a49b0e",
+      "digest": "e234d2df7900ce92e5dece53deea2f09e7c670e28685c29957f6a38a354a13e6",
       "files": {
-        "SKILL.md": "4055697fef3e7025e69f8642aee174a90dfa21587368b9b1eb3901065f4915b5",
+        "SKILL.md": "96ea3baaf67d11de4f0afb8ed931ada7e05349c0115b4e9e1bf457e1319a1cfd",
         "manifest.json": "e0fda567c93cc15074a47b63870a4c1c90719f9777bb756fc91db0a1621cb153",
         "references/quality-backend.md": "308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b",
         "references/quality-brandur.md": "0ce46856de5ee0dc431219a992562eee2b15d11bb3d48b30eb86131247081ff4",
@@ -498,16 +498,16 @@
       },
       "compat": {
         "claude": true,
-        "codex": false,
-        "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex."
+        "codex": true,
+        "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools."
       },
       "ship": {
         "status": "ship",
         "reasons": []
       },
-      "digest": "509b040d09382c6f3145be7c05c642b0db21c572ea356e64a39e1e6a4da7c18c",
+      "digest": "c9934e3d79243c0b809db52e96d860bec5b9dcb3d9df3b009e2c717384347ac2",
       "files": {
-        "SKILL.md": "92b9e1bb7f0295af90a0f39ab2c635c10709130ced3f44f3ea6f878ef0bb4211",
+        "SKILL.md": "97a18c8bf62c47a578379d998ce5c85a422b447316890e788003478a90288bc7",
         "references/quality-a11y.md": "fa07bc59ef1dfd11eeb4c218e7e62097f14894bac01bb486caaee188573e5a73",
         "references/quality-abramov.md": "02c3fe835cec96cc8e03709574f9e879a8073db751ea6f47d3385836865bc914",
         "references/quality-backend.md": "308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b",
@@ -543,16 +543,16 @@
       },
       "compat": {
         "claude": true,
-        "codex": false,
-        "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex."
+        "codex": true,
+        "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools."
       },
       "ship": {
         "status": "ship",
         "reasons": []
       },
-      "digest": "df4c8ec8bc82ea834507389dd79311716b631434f602ef5234e5d5b4781e6635",
+      "digest": "9cf412d5b0d29b15425c7f155210f89b0300a150536bf17a389ce8aa0aa2c253",
       "files": {
-        "SKILL.md": "f3d38c60e442fd0ce8e29f3d2db4fe977d6e06cbe6b4a074ecb3386a91799f5f",
+        "SKILL.md": "c37fd47bffb425d4a49b4d8a03195b6b44fcc4350c22bf6dc35bd195559828f1",
         "manifest.json": "24c780b2b3ce3eea1250bf7bcc5d81bdb7a1793580c53e6aeb3843a8dc74d00d",
         "references/quality-backend.md": "308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b",
         "references/quality-beck.md": "8940308dbccec88db3e4a12676b54461ac67de11e9b479b7d51f3b1b964bd413",
@@ -597,16 +597,16 @@
       },
       "compat": {
         "claude": true,
-        "codex": false,
-        "note": "Dispatches experts through Claude Code's Task tool; not verified under Codex."
+        "codex": true,
+        "note": "Codex app-server 0.172.0 discovers the skill. The workflow maps delegation, questions and progress to the session tools."
       },
       "ship": {
         "status": "ship",
         "reasons": []
       },
-      "digest": "b1b5c26ba40097ec6d01f657ea3faab8362c12f7a1cc0ecbca23b09e2c88b461",
+      "digest": "7510248bafb39b2e92a8b373315b07620b8fd258bdc482e382ec7fa492aa6067",
       "files": {
-        "SKILL.md": "7ac935fd2f63225d5f8c559bc476042c81ca1727063e4f4a4d677b8ee7b73e62",
+        "SKILL.md": "d577a38853ca0f50b9e6f1aa48a7130fdb9c34980551de7f9c1875ef4a1d435d",
         "references/quality-a11y.md": "fa07bc59ef1dfd11eeb4c218e7e62097f14894bac01bb486caaee188573e5a73",
         "references/quality-abramov.md": "02c3fe835cec96cc8e03709574f9e879a8073db751ea6f47d3385836865bc914",
         "references/quality-backend.md": "308685e49060badd633ee0b4e27122b1ab5a72d7aa5f2bf12df3e6e74883b33b",
