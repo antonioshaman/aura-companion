@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.14.0](https://github.com/antonioshaman/aura-companion/compare/aura-companion-v2.13.2...aura-companion-v2.14.0) (2026-12-05)
+
+
+### Features
+
+* **radar:** prioritize verified updates and record release checks ([#493](https://github.com/antonioshaman/aura-companion/issues/493)) ([63bc68d](https://github.com/antonioshaman/aura-companion/commit/63bc68d328b38b8e5a78d5ccc04bc2a0a4f894dd))
+
 ## [2.13.2](https://github.com/antonioshaman/aura-companion/compare/aura-companion-v2.13.1...aura-companion-v2.13.2) (2026-11-29)
 
 
