@@ -41,3 +41,11 @@ it("returns unknown on probe errors and bounds oversized observations",async()=>
  vi.resetModules();observe=(await import("./model-freshness.js")).installedCliVersion;
  probe.mockImplementation((_f,_a,_o,cb)=>cb(null,"x".repeat(5000)));expect((await observe("codex"))?.length).toBe(100);
 });
+
+// The badge must go stale at the same instant a refresh becomes due.
+it("uses the hourly Codex policy and keeps the separate Claude policy", () => {
+  const now = 10_000_000;
+  const input = { present: true, valid: true, fetchedAt: now - 3_600_000 };
+  expect(modelFreshness(input, "codex", now).status).toBe("stale");
+  expect(modelFreshness(input, "claude", now).status).toBe("fresh");
+});

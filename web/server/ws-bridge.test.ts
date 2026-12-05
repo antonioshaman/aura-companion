@@ -1488,6 +1488,46 @@ describe("Browser handlers", () => {
     expect(replay.events[1].message.type).toBe("stream_event");
   });
 
+  // A dropped browser can lose both the final reply and the send acknowledgement.
+  // Replaying the subscription and the same client message must recover the reply
+  // without dispatching another turn to the CLI.
+  it("recovers a final assistant reply and deduplicates resend after a browser disconnect", async () => {
+    const cli = makeCliSocket("s1");
+    bridge.handleCLIOpen(cli, "s1");
+    const first = makeBrowserSocket("s1");
+    bridge.handleBrowserOpen(first, "s1");
+    cli.send.mockClear();
+    const userMessage = JSON.stringify({ type: "user_message", content: "One turn", client_msg_id: "interrupted-turn" });
+    bridge.handleBrowserMessage(first, userMessage);
+    expect(cli.send).toHaveBeenCalledTimes(1);
+
+    await bridge.handleCLIMessage(cli, JSON.stringify({
+      type: "stream_event", uuid: "delta-1", session_id: "s1", parent_tool_use_id: null,
+      event: { type: "content_block_delta", delta: { type: "text_delta", text: "partial" } },
+    }));
+    const lastSeen = bridge.getSession("s1")!.eventBuffer.at(-1)!.seq;
+    bridge.handleBrowserClose(first);
+    await bridge.handleCLIMessage(cli, JSON.stringify({
+      type: "assistant", uuid: "final-1", session_id: "s1",
+      message: { id: "final-reply", role: "assistant", model: "fixture", content: [{ type: "text", text: "complete reply" }] },
+    }));
+
+    const next = makeBrowserSocket("s1");
+    bridge.handleBrowserOpen(next, "s1");
+    next.send.mockClear();
+    bridge.handleBrowserMessage(next, JSON.stringify({ type: "session_subscribe", last_seq: lastSeen }));
+    bridge.handleBrowserMessage(next, userMessage);
+
+    const messages = next.send.mock.calls.map(([arg]: [string]) => JSON.parse(arg));
+    const replay = messages.find(message => message.type === "event_replay");
+    const replies = replay?.events.filter((event: { message: { type: string } }) => event.message.type === "assistant");
+    expect(replies).toHaveLength(1);
+    expect(replies[0].seq).toBeGreaterThan(lastSeen);
+    expect(replies[0].message.message.content).toContainEqual({ type: "text", text: "complete reply" });
+    expect(cli.send).toHaveBeenCalledTimes(1);
+    expect(bridge.getSession("s1")!.messageHistory.filter(message => message.type === "user_message")).toHaveLength(1);
+  });
+
   it("session_subscribe: sends full message_history on first subscribe even without a replay gap", async () => {
     // A brand-new browser tab starts with last_seq=0 and needs the persisted
     // message history, including user messages that are never sequenced in the

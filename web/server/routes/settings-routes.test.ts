@@ -42,6 +42,9 @@ vi.mock("node:fs", async (orig) => {
     ...actual,
     existsSync: (p: import("node:fs").PathLike) =>
       p === CODEX_CACHE_PATH ? codexCacheExists : actual.existsSync(p),
+    statSync: ((p: import("node:fs").PathLike, ...args: unknown[]) =>
+      p === CODEX_CACHE_PATH && codexCacheExists ? { size: Buffer.byteLength(codexCacheContent) } :
+        (actual.statSync as (...args: unknown[]) => unknown)(p, ...args)) as typeof actual.statSync,
     readFileSync: ((p: import("node:fs").PathOrFileDescriptor, enc?: unknown) =>
       p === CODEX_CACHE_PATH
         ? codexCacheContent
@@ -203,6 +206,8 @@ describe("model freshness metadata", () => {
   it("treats malformed and missing catalogs differently", async () => {
     expect((await (await app.request("/api/settings/models/freshness")).json()).codex.status).toBe("missing");
     codexCacheExists = true; codexCacheContent = "null";
+    expect((await (await app.request("/api/settings/models/freshness")).json()).codex.status).toBe("malformed");
+    codexCacheContent = JSON.stringify({ fetched_at: new Date().toISOString(), models: [] });
     expect((await (await app.request("/api/settings/models/freshness")).json()).codex.status).toBe("malformed");
   });
 });

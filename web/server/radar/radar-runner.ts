@@ -1,10 +1,11 @@
 import { log } from "../logger.js";
-import { evaluateFindings } from "./radar-evaluator.js";
+import { describeModelChanges, evaluateFindings, migrateRadarDecisions, prioritizeIdeas, radarEventSource } from "./radar-evaluator.js";
 import { fetchRadarSource, RadarSourceError } from "./radar-sources.js";
 import { RadarStore } from "./radar-store.js";
 import { RADAR_CAPABILITIES, type RadarFinding, type RadarSource, type RadarView } from "./radar-types.js";
 
 const DAY = 86_400_000;
+const MAX_IDEAS = 100;
 export class RadarRunner {
   private active: AbortController | null = null;
   private lastStart = -Infinity;
@@ -13,7 +14,7 @@ export class RadarRunner {
   constructor(private readonly store: RadarStore, private readonly acquire: (source: RadarSource, signal: AbortSignal) => Promise<RadarFinding[]> = fetchRadarSource, private readonly now = Date.now) {}
   view(): RadarView {
     const s = this.store.read();
-    const interrupted = !this.active && s.lastAttempt !== null && s.lastAttempt > (s.lastSuccess ?? 0) && ["never", "success"].includes(s.outcome);
+    const interrupted = !this.active && (s.attemptPending ?? (s.lastAttempt !== null && s.lastAttempt > (s.lastSuccess ?? 0) && ["never", "success"].includes(s.outcome)));
     return { ...s, ...(interrupted ? { outcome: "error" as const, sourceErrors: ["Предыдущая проверка не завершилась; результаты сохранены."] } : {}), running: this.active !== null, capabilities: RADAR_CAPABILITIES,
       counts: { proposals: s.ideas.filter(i => !s.decisions[i.id]).length, implemented: RADAR_CAPABILITIES.length + Object.values(s.decisions).filter(x => x === "implemented").length } };
   }
@@ -38,11 +39,12 @@ export class RadarRunner {
     this.lastStart = this.now();
     const deadline = setTimeout(() => controller.abort(), 60_000);
     try {
-      this.store.write({ ...initial, lastAttempt: this.now() });
+      this.store.write({ ...initial, lastAttempt: this.now(), attemptPending: true });
       const findings: RadarFinding[] = [];
       const errors: string[] = [];
       let succeeded = 0;
-      for (const source of initial.config.sources) {
+      const sources = [...initial.config.sources].sort((a, b) => Number(a.kind === "search") - Number(b.kind === "search"));
+      for (const source of sources) {
         if (controller.signal.aborted) { errors.push("Проверка прервана или истекло время"); break; }
         try {
           // Race enforces the deadline even if an adapter fails to honor abort.
@@ -51,7 +53,7 @@ export class RadarRunner {
             controller.signal.addEventListener("abort", abort, { once: true });
             this.acquire(source, controller.signal).then(resolve, reject).finally(() => controller.signal.removeEventListener("abort", abort)).catch(() => {});
           });
-          findings.push(...values.slice(0, Math.max(0, 100 - findings.length)));
+          findings.push(...values);
           succeeded++;
         } catch (error) { errors.push(`${source.value}: ${controller.signal.aborted ? "Истекло время проверки" : error instanceof RadarSourceError ? error.message : "Источник недоступен или ограничен"}`); }
       }
@@ -59,10 +61,15 @@ export class RadarRunner {
       // Re-read decisions/config: concurrent dismissal/settings must survive.
       const current = this.store.read();
       const next = evaluateFindings(findings);
-      const merged = new Map(current.ideas.map(i => [i.id, i]));
+      describeModelChanges(next, current.ideas);
+      migrateRadarDecisions(current, next);
+      const refreshedSources = new Set(next.map(radarEventSource).filter(Boolean));
+      const retained = current.ideas.filter(idea => !refreshedSources.has(radarEventSource(idea)));
+      const merged = new Map(retained.map(i => [i.id, i]));
       for (const idea of next) merged.set(idea.id, idea);
-      const ideas = succeeded === initial.config.sources.length ? next : [...merged.values()].slice(0, 100);
-      this.store.write({ ...current, ideas, sourceErrors: errors.slice(0, 20), outcome: errors.length ? succeeded ? "partial" : "error" : "success",
+      const available = succeeded === sources.length ? next : prioritizeIdeas([...merged.values()]);
+      const ideas = available.slice(0, MAX_IDEAS);
+      this.store.write({ ...current, ideas, attemptPending: false, truncated: available.length > MAX_IDEAS || (!!errors.length && current.truncated), sourceErrors: errors.slice(0, 20), outcome: errors.length ? succeeded ? "partial" : "error" : "success",
         lastSuccess: !errors.length ? this.now() : current.lastSuccess });
     } finally { clearTimeout(deadline); this.active = null; }
     return this.view();

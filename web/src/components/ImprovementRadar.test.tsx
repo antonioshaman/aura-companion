@@ -130,3 +130,29 @@ it("shows the archived title and provenance after scan replacement", async()=>{
  const {container}=render(<ImprovementRadar backend="codex"/>);await screen.findByText(/0 предложений/);fireEvent.click(container.querySelector("summary")!);fireEvent.click(screen.getByRole("button",{name:"Уже в Aura (2)"}));
  expect(screen.getByText(idea.title)).toBeVisible();expect(screen.getByRole("link",{name:"Источник (новая вкладка)"})).toHaveAttribute("href",idea.url);expect(await axe(container)).toHaveNoViolations();
 });
+
+// Official changes stay visible when search fills the list; browsing must not vote.
+it("shows official events first and lets the user browse all 42 cards", async () => {
+  const user = userEvent.setup();
+  const discoveries = Array.from({ length: 41 }, (_, i) => ({ ...idea, id: String(i), title: `Проект ${i + 1}` }));
+  const release = { ...idea, kind: "release" as const, title: "Codex v1.2.3", url: "https://github.com/openai/codex/releases/tag/v1.2.3" };
+  vi.mocked(api.radar).mockResolvedValue({ ...view, ideas: [...discoveries, release], counts: { proposals: 42, implemented: 1 } });
+  render(<ImprovementRadar backend="codex" />);
+  await user.click(await screen.findByText(/42 предложения/));
+  expect(screen.getByText(release.title)).toBeVisible();
+  expect(screen.queryByText("Проект 41")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /Показать все/ }));
+  expect(screen.getByText("Проект 41")).toBeVisible();
+  expect(api.decideRadar).not.toHaveBeenCalled();
+});
+
+// A completed background scan is discovered when returning to an already open tab.
+it("refreshes the saved results when an open tab regains focus", async () => {
+  const user = userEvent.setup();
+  render(<ImprovementRadar backend="codex" />);
+  await user.click(await screen.findByText(/1 предложение/));
+  expect(await screen.findByText(idea.title)).toBeVisible();
+  vi.mocked(api.radar).mockResolvedValue({ ...view, ideas: [{ ...idea, title: "Результат суточной проверки" }] });
+  await act(async () => { fireEvent.focus(window); });
+  expect(await screen.findByText("Результат суточной проверки")).toBeVisible();
+});

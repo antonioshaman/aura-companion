@@ -81,3 +81,84 @@ it("automatically scans opted-in sources once each due day",async()=>{
  await vi.advanceTimersByTimeAsync(86_340_000);expect(acquire).toHaveBeenCalledTimes(1);
  await vi.advanceTimersByTimeAsync(60_000);expect(acquire).toHaveBeenCalledTimes(2);runner.dispose();
 });
+
+// A decision belongs to the release, and official evidence survives a full search budget.
+it("surfaces the next release after a decision even behind five full searches", async () => {
+  const store = fixture();
+  const state = store.read();
+  state.config.sources = [
+    ...Array.from({ length: 5 }, (_, i) => ({ kind: "search" as const, value: String(i) })),
+    { kind: "repo", value: "openai/codex" },
+  ];
+  store.write(state);
+  let now = 1_000_000;
+  let tag = "v1.0.0";
+  const runner = new RadarRunner(store, async source => source.kind === "repo"
+    ? [{ ...finding, kind: "release", title: tag, url: `https://github.com/openai/codex/releases/tag/${tag}` }]
+    : Array.from({ length: 20 }, (_, i) => ({ ...finding, repo: `team/tool-${source.value}-${i}`, url: `https://github.com/team/tool-${source.value}-${i}`, topics: ["mcp-server"] })), () => now);
+  const first = await runner.run();
+  expect(first.ideas).toHaveLength(100);
+  expect(first.ideas[0].url).toContain(tag);
+  store.decide(first.ideas[0].id, "dismissed");
+  now += 61_000;
+  expect((await runner.run()).counts.proposals).toBe(99);
+  tag = "v1.1.0";
+  now += 61_000;
+  const next = await runner.run();
+  expect(next.ideas[0].url).toContain(tag);
+  expect(next.ideas[0].id).not.toBe(first.ideas[0].id);
+  expect(next.counts.proposals).toBe(100);
+  expect(next.decisionIdeas?.[first.ideas[0].id]).toEqual(first.ideas[0]);
+});
+
+// Starting a scan after a failure must replace its stale status if the process exits.
+it.each(["partial", "error"] as const)("detects a restart after an unfinished attempt following %s", async outcome => {
+  const store = fixture();
+  store.write({ ...store.read(), outcome, sourceErrors: ["старая ошибка"] });
+  const runner = new RadarRunner(store, () => new Promise(() => {}));
+  const pending = runner.run();
+  runner.dispose();
+  await pending;
+  expect(new RadarRunner(store).view().sourceErrors).toEqual(["Предыдущая проверка не завершилась; результаты сохранены."]);
+});
+
+// Some providers reorder their docs without changing the catalog. Only a new
+// model set should create an event, and its visible delta must survive rescans.
+it("records catalog changes while keeping decisions and the displayed delta on repeat", async () => {
+  const store = fixture();
+  const state = store.read();
+  state.config.sources = [{ kind: "official", value: "openai-models" }];
+  store.write(state);
+  let now = 1_000_000;
+  let modelIds = ["gpt-one", "gpt-two"];
+  const runner = new RadarRunner(store, async () => [{
+    ...finding, repo: "OpenAI/models", title: modelIds.join(", "), url: "https://developers.openai.com/api/docs/models.md",
+    kind: "catalog", modelIds, topics: ["official-models"],
+  }], () => now);
+  const old = (await runner.run()).ideas[0];
+  store.decide(old.id, "implemented");
+  modelIds = ["gpt-one", "gpt-three"];
+  now += 61_000;
+  const updated = (await runner.run()).ideas[0];
+  expect(updated.id).not.toBe(old.id);
+  expect(updated.modelChanges).toBe("Новые упоминания: gpt-three. Больше не упоминаются: gpt-two.");
+  now += 61_000;
+  expect((await runner.run()).ideas[0]).toEqual(updated);
+});
+
+// Upgrading a v1 snapshot keeps a decision on the exact same release.
+it("migrates only the matching release decision from an older persisted snapshot", async () => {
+  const store = fixture();
+  const url = "https://github.com/openai/codex/releases/tag/v1.0.0";
+  const [legacy] = evaluateFindings([{ ...finding, url }]);
+  const state = store.read();
+  store.write({
+    ...state, config: { ...state.config, sources: [{ kind: "repo", value: "openai/codex" }] },
+    ideas: [legacy], decisions: { [legacy.id]: "implemented" }, decisionIdeas: { [legacy.id]: legacy },
+  });
+  const result = await new RadarRunner(store, async () => [{ ...finding, kind: "release", title: "v1.0.0", url }]).run();
+  expect(result.counts.proposals).toBe(0);
+  expect(result.ideas[0].id).not.toBe(legacy.id);
+  expect(result.decisions).toEqual({ [result.ideas[0].id]: "implemented" });
+  expect(result.decisionIdeas?.[result.ideas[0].id]).toEqual(result.ideas[0]);
+});

@@ -1,6 +1,6 @@
 import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { readCodexCatalogFreshness } from "./model-freshness.js";
 import { homedir } from "node:os";
 import { getCodexModelsCachePath } from "./codex-models.js";
 import { getLegacyCodexHome } from "./codex-home.js";
@@ -9,15 +9,9 @@ import { getSettings } from "./settings-manager.js";
 import { reconcileProviderAuthForRelaunch } from "./provider-auth-env.js";
 import { escalateKill, type KillEscalation } from "./auth-status/probe-runner.js";
 
-const HOUR = 3_600_000;
 /** A fresh CLI-owned cache, not the public documentation, authorizes the picker. */
 export function hasFreshCodexCatalog(path = getCodexModelsCachePath(), now = Date.now()): boolean {
-  try {
-    if (statSync(path).size > 2_000_000) return false;
-    const raw = JSON.parse(readFileSync(path, "utf8"));
-    const at = typeof raw.fetched_at === "string" ? Date.parse(raw.fetched_at) : NaN;
-    return at > 0 && at <= now + 60_000 && now - at < HOUR && Array.isArray(raw.models) && raw.models.length > 0 && raw.models.every((m: { slug?: unknown }) => m && typeof m.slug === "string");
-  } catch { return false; }
+  return readCodexCatalogFreshness(path, now).status === "fresh";
 }
 
 /** Only initialize and model/list: no thread, turn, login or install operation. */
