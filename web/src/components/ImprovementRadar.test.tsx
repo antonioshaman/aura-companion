@@ -93,14 +93,23 @@ it("does not leave a failed initial load looking like infinite loading", async (
 });
 
 // ABR-1: a delayed status GET must not overwrite an acknowledged durable decision.
-it("ignores a stale poll response delivered after a successful decision", async()=>{
- let tick!:()=>void;const timer=vi.spyOn(globalThis,"setInterval").mockImplementation(((fn:()=>void)=>{tick=fn;return 1;}) as typeof setInterval);
- let finish!:(s:RadarView)=>void;vi.mocked(api.radar).mockResolvedValueOnce({...view,running:true}).mockImplementationOnce(()=>new Promise(r=>{finish=r;}));
- const {container}=render(<ImprovementRadar backend="codex"/>);await screen.findByText(/1 предложение/);fireEvent.click(container.querySelector("summary")!);
- act(()=>tick());
- vi.mocked(api.decideRadar).mockResolvedValue({...view,running:false,decisions:{[idea.id]:"implemented"},counts:{proposals:0,implemented:2}});
- fireEvent.click(screen.getByRole("button",{name:"Уже реализовано"}));await screen.findByText(/0 предложений/);
- await act(async()=>{finish({...view,running:false});});expect(screen.getByText(/0 предложений/)).toHaveTextContent("2 уже в Aura");timer.mockRestore();
+it("ignores a stale refresh response delivered after a successful decision", async () => {
+  let finish!: (value: RadarView) => void;
+  vi.mocked(api.radar).mockResolvedValueOnce({ ...view, running: true })
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const {container} = render(<ImprovementRadar backend="codex" />);
+  await screen.findByText(/1 предложение/);
+  fireEvent.click(container.querySelector("summary")!);
+  await act(async () => { fireEvent.focus(window); });
+  expect(api.radar).toHaveBeenCalledTimes(2);
+
+  vi.mocked(api.decideRadar).mockResolvedValue({
+    ...view, running: false, decisions: { [idea.id]: "implemented" }, counts: { proposals: 0, implemented: 2 },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Уже реализовано" }));
+  await screen.findByText(/0 предложений/);
+  await act(async () => { finish({ ...view, running: false }); });
+  expect(screen.getByText(/0 предложений/)).toHaveTextContent("2 уже в Aura");
 });
 // WATSON-1: controls removed after restore return keyboard focus; failure keeps the current control.
 it.each(["implemented","dismissed"] as const)("returns focus after restoring %s",async decision=>{

@@ -42,6 +42,7 @@ vi.mock("./settings-manager.js", () => ({
 }));
 
 import { WsBridge, type SocketData } from "./ws-bridge.js";
+import type { BrowserIncomingMessage } from "./session-types.js";
 import { SessionStore } from "./session-store.js";
 import { containerManager } from "./container-manager.js";
 import { companionBus } from "./event-bus.js";
@@ -1518,12 +1519,12 @@ describe("Browser handlers", () => {
     bridge.handleBrowserMessage(next, JSON.stringify({ type: "session_subscribe", last_seq: lastSeen }));
     bridge.handleBrowserMessage(next, userMessage);
 
-    const messages = next.send.mock.calls.map(([arg]: [string]) => JSON.parse(arg));
+    const messages: BrowserIncomingMessage[] = next.send.mock.calls.map(([arg]: [string]) => JSON.parse(arg));
     const replay = messages.find(message => message.type === "event_replay");
-    const replies = replay?.events.filter((event: { message: { type: string } }) => event.message.type === "assistant");
+    const replies = replay?.events.flatMap(event => event.message.type === "assistant" ? [{ seq: event.seq, message: event.message.message }] : []) ?? [];
     expect(replies).toHaveLength(1);
     expect(replies[0].seq).toBeGreaterThan(lastSeen);
-    expect(replies[0].message.message.content).toContainEqual({ type: "text", text: "complete reply" });
+    expect(replies[0].message.content).toContainEqual({ type: "text", text: "complete reply" });
     expect(cli.send).toHaveBeenCalledTimes(1);
     expect(bridge.getSession("s1")!.messageHistory.filter(message => message.type === "user_message")).toHaveLength(1);
   });
