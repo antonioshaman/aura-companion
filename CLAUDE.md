@@ -86,7 +86,7 @@ Full conventions list in `conventions.md`. Council review artefacts (per-expert 
 
 ## Browser Exploration
 
-Always use `agent-browser` CLI command to explore the browser. Never use playwright or other browser automation libraries.
+Always use the `agent-browser` CLI to explore the browser. Never use Playwright or other browser automation libraries. On the production VPS, run each browser check through `scripts/aura-browser-check.sh` so its renderer has a separate memory budget. Use one invocation for the entire browser scenario.
 
 ## Pull Requests & Linear
 

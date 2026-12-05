@@ -1,0 +1,7 @@
+[Unit]
+Description=Resource limits for isolated Aura browser checks
+
+[Slice]
+MemoryAccounting=yes
+MemoryMax=1536M
+MemorySwapMax=0

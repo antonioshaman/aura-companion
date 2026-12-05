@@ -175,3 +175,16 @@ For a TLS-fronted public deploy, put Caddy or nginx in front of `:3456` and set 
 - **Agent subprocess can't write to a directory** — check that `auracomp` owns or has ACL on the project directory you opened a session in.
 - **`claude` or `codex` not found at spawn time** — the systemd unit's `PATH` doesn't include them. Add their install dir to the unit's `Environment="PATH=…"`.
 - **Updates blow away your override** — keep edits in `/etc/systemd/system/aura-companion.service.d/override.conf`, never in the main `.service` file. `git pull` only touches files under `/srv/aura-companion`; systemd files are out of scope.
+
+## Release verification receipt
+
+The Linux and macOS CI test jobs upload a `release-checks-<runner>` artifact.
+Its `receipt.json` identifies the checked commit and records each command's exit
+code, timing and corresponding log. The Linux job also uploads `aura-frontend`
+after every recorded check passes. For deployment, use the frontend from the
+run whose commit matches the release tag. The receipt is invalid if the
+checkout changes during verification.
+
+To reproduce the receipt from an isolated, clean checkout with locked
+dependencies installed, run `python3 scripts/release-checks.py <new-output-dir>`
+with an output path outside the worktree.

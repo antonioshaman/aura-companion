@@ -106,3 +106,29 @@ caller configured persistence; a later command starts a new daemon. The host's
 weekly `/root/scripts/aura-hygiene.sh` no longer kills every matching Chrome
 process: it only removes old browser profile directories not referenced by a live
 Chrome process. Its unrelated cleanup steps remain in place.
+
+## Browser checks outside the service memory budget
+
+Install the production browser slice and the service OOM policy:
+
+```bash
+sudo install -m 0644 scripts/deploy-drop-ins/aura-browser.slice /etc/systemd/system/
+sudo install -m 0644 scripts/deploy-drop-ins/80-oom-isolation.conf /etc/systemd/system/aura-companion.service.d/
+sudo systemctl daemon-reload
+systemctl show aura-companion -p OOMPolicy -p MainPID
+```
+
+With `OOMPolicy=continue`, systemd keeps Aura running when the kernel kills a child.
+The service restart policy still applies if the main server exits. Use the wrapper
+from the repository for browser smoke tests on this VPS:
+
+```bash
+scripts/aura-browser-check.sh bash path/to/browser-scenario.sh
+```
+
+Put all `agent-browser` commands for the scenario in that invocation. Each check
+gets private daemon sockets, 1 GiB RAM, zero swap and up to five minutes. The
+slice limits concurrent checks to 1.5 GiB combined. systemd reclaims the check's
+remaining processes at exit. Keep tests short and avoid browser tests in the
+Aura service cgroup. To diagnose recurrence, compare systemd's service result
+with the kernel's victim and cgroup in `journalctl -k`.
