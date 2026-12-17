@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.15.1](https://github.com/antonioshaman/aura-companion/compare/aura-companion-v2.15.0...aura-companion-v2.15.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **chat:** recover stale event cursors and protect mobile and IME input ([#497](https://github.com/antonioshaman/aura-companion/issues/497)) ([00e7e87](https://github.com/antonioshaman/aura-companion/commit/00e7e870e5a05f38040f9289b81bf13d08213931))
+
 ## [2.15.0](https://github.com/antonioshaman/aura-companion/compare/aura-companion-v2.14.0...aura-companion-v2.15.0) (2026-12-17)
 
 
