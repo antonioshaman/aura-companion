@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.15.0](https://github.com/antonioshaman/aura-companion/compare/aura-companion-v2.14.0...aura-companion-v2.15.0) (2026-12-17)
+
+
+### Features
+
+* **chat:** show session activity and improve mobile chat and session recovery ([#495](https://github.com/antonioshaman/aura-companion/issues/495)) ([cd86608](https://github.com/antonioshaman/aura-companion/commit/cd866085c086403dd1e51ae887bb29512c896ad8))
+
 ## [2.14.0](https://github.com/antonioshaman/aura-companion/compare/aura-companion-v2.13.2...aura-companion-v2.14.0) (2026-12-05)
 
 
