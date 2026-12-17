@@ -901,3 +901,29 @@ describe("MessageBubble - keyboard-scrollable markdown", () => {
     expect(table.parentElement!.getAttribute("tabindex")).toBe("0");
   });
 });
+
+// A reply may interleave user-visible text and private reasoning or tool output.
+it("copies only assistant text and lets users copy a single code block", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  try {
+    const message = makeMessage({ role: "assistant", content: "", contentBlocks: [
+      { type: "text", text: "Ответ" },
+      { type: "thinking", thinking: "private" },
+      { type: "tool_result", tool_use_id: "one", content: "private output" },
+      { type: "text", text: "界" },
+    ] });
+    const { rerender } = render(<MessageBubble message={message} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy reply" }));
+    expect(writeText).toHaveBeenLastCalledWith("Ответ\n\n界");
+    fireEvent.click(screen.getAllByRole("button", { name: "Copy code" })[0]);
+    expect(writeText).toHaveBeenLastCalledWith("const x = 1;\nconst y = 2;");
+    await screen.findAllByRole("button", { name: "Copied" });
+    rerender(<MessageBubble message={{ ...message, isStreaming: true }} />);
+    expect(screen.queryByRole("button", { name: /Copy|Copied/ })).toBeNull();
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, "clipboard", descriptor);
+    else delete (navigator as { clipboard?: unknown }).clipboard;
+  }
+});

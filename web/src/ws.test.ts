@@ -496,6 +496,25 @@ describe("handleMessage: credential renewal signal (LLM auth task 14)", () => {
 });
 
 describe("handleMessage: event_replay", () => {
+  // A crash before a debounced persist must not silence new low-numbered frames.
+  it("accepts the first post-recovery frame and ignores duplicate or replayed corrections", () => {
+    localStorage.setItem("companion:last-seq:s1", "99");
+    wsModule.connectSession("s1");
+    lastWs.onopen?.(new Event("open"));
+    fireMessage({ type: "session_init", session: makeSession("s1") });
+    const correction = { type: "session_phase", phase: "ready", previousPhase: "ready", reset_seq: 2 };
+    fireMessage(correction);
+    expect(localStorage.getItem("companion:last-seq:s1")).toBe("2");
+    const next = { type: "stream_event", seq: 3, event: {
+      type: "content_block_delta", delta: { type: "text_delta", text: "new" },
+    }, parent_tool_use_id: null };
+    fireMessage(next);
+    fireMessage(next);
+    expect(useStore.getState().streaming.get("s1")).toBe("new");
+    fireMessage({ type: "event_replay", events: [{ seq: 4, message: correction }] });
+    expect(localStorage.getItem("companion:last-seq:s1")).toBe("4");
+  });
+
   it("replays sequenced stream events and stores latest seq", () => {
     wsModule.connectSession("s1");
     fireMessage({ type: "session_init", session: makeSession("s1") });

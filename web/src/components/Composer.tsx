@@ -243,6 +243,8 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    // Enter confirms an IME candidate. WebKit may clear isComposing before keydown.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     // Slash menu navigation
     if (slashMenuOpen && filteredCommands.length > 0) {
       if (e.key === "ArrowDown") {
@@ -313,6 +315,11 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
       return;
     }
     if (e.key === "Enter" && !e.shiftKey) {
+      // A touch-only device has no reliable Shift key. Preserve menu selection
+      // above and explicit Ctrl/Cmd+Enter for attached keyboards.
+      if (!e.metaKey && !e.ctrlKey
+        && window.matchMedia?.("(pointer: coarse) and (hover: none)").matches
+        && !window.matchMedia("(any-pointer: fine)").matches) return;
       e.preventDefault();
       handleSend();
     }

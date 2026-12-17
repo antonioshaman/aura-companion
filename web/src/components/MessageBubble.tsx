@@ -1,3 +1,4 @@
+import { CopyButton } from "./ui/CopyButton.js";
 import { useState, useMemo, useId, type ComponentProps } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -286,12 +287,19 @@ function parseToolAuthError(content: string, toolName?: string): ParsedToolAuthE
   return { message, requestId, statusCode: numericStatus, raw: trimmed };
 }
 
+const copyStyle = "min-h-8 px-2 text-xs font-medium text-cc-muted hover:text-cc-fg hover:bg-cc-hover rounded-md cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cc-focus";
+
 function AssistantMessage({ message, isObserverSession = false }: { message: ChatMessage; isObserverSession?: boolean }) {
   const blocks = message.contentBlocks || [];
 
   const grouped = useMemo(() => groupContentBlocks(blocks), [blocks]);
   const toolUseById = useMemo(() => mapToolUsesById(blocks), [blocks]);
   const isInterrupted = message.streamStatus === "interrupted";
+  // Copy visible answer text only. Tool inputs, logs and thinking may contain secrets.
+  const reply = message.isStreaming || isObserverSession || isInterrupted ? "" : blocks.length
+    ? blocks.flatMap((block) => block.type === "text" ? [block.text] : []).join("\n\n")
+    : message.content;
+  const copyReply = reply?.trim() ? <CopyButton label="Copy reply" className={copyStyle} value={reply} /> : null;
 
   if (blocks.length === 0 && message.content) {
     // During streaming thinking phase, render as faded italic inline text
@@ -305,7 +313,7 @@ function AssistantMessage({ message, isObserverSession = false }: { message: Cha
           ) : (
             <AssistantTextContent text={message.content} showCursor={!!message.isStreaming} isStreaming={!!message.isStreaming} isObserverSession={isObserverSession} />
           )}
-          {isInterrupted ? <InterruptedBadge /> : null}
+          {isInterrupted ? <InterruptedBadge /> : copyReply}
         </div>
       </div>
     );
@@ -327,7 +335,7 @@ function AssistantMessage({ message, isObserverSession = false }: { message: Cha
           // Grouped tool_uses
           return <ToolGroupBlock key={i} name={group.name} items={group.items} />;
         })}
-        {isInterrupted ? <InterruptedBadge /> : null}
+        {isInterrupted ? <InterruptedBadge /> : copyReply}
       </div>
     </div>
   );
@@ -372,10 +380,10 @@ function AssistantTextContent({ text, showCursor = false, isStreaming = false, i
   if (findings) {
     return <ObserverFindingsBlock findings={findings} />;
   }
-  return <MarkdownContent text={text} showCursor={showCursor} />;
+  return <MarkdownContent text={text} showCursor={showCursor} copyCode={!isStreaming} />;
 }
 
-function MarkdownContent({ text, showCursor = false }: { text: string; showCursor?: boolean }) {
+function MarkdownContent({ text, showCursor = false, copyCode = false }: { text: string; showCursor?: boolean; copyCode?: boolean }) {
   return (
     <div className="markdown-body text-[14px] sm:text-[15px] text-cc-fg leading-relaxed overflow-hidden [&>p:has(+.stream-cursor)]:inline">
       <Markdown
@@ -430,11 +438,14 @@ function MarkdownContent({ text, showCursor = false }: { text: string; showCurso
               const lang = match?.[1] || "";
               return (
                 <div className="my-3 rounded-lg overflow-hidden border border-cc-border">
-                  {lang && (
+                  {(lang || copyCode) && (
                     <div className="px-3 py-1.5 bg-cc-code-bg border-b border-cc-border flex items-center gap-2">
-                      <span className="text-xs text-cc-muted font-mono-code">
-                        {lang}
+                      <span className="min-w-0 flex-1 truncate text-xs text-cc-muted font-mono-code">
+                        {lang || "Code"}
                       </span>
+                      {copyCode && typeof children === "string" && (
+                        <CopyButton label="Copy code" value={children.replace(/\n$/, "")} className={copyStyle} />
+                      )}
                     </div>
                   )}
                   <pre tabIndex={0} className="px-3 sm:px-4 py-2.5 sm:py-3 bg-cc-code-bg text-cc-code-fg text-[12px] sm:text-[13px] font-mono-code leading-relaxed overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cc-focus">

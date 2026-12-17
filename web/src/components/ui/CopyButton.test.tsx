@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import "vitest-axe/extend-expect";
 import { axe } from "vitest-axe";
@@ -49,4 +49,20 @@ describe("CopyButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(await screen.findByRole("button", { name: "Copy failed — select it by hand" })).toBeInTheDocument();
   });
+});
+
+// The HTTP fallback deliberately leaves rejected writes pending. Offer a manual path.
+it("recovers from a clipboard write that never settles", () => {
+  vi.useFakeTimers();
+  try {
+    setClipboard({ writeText: () => new Promise(() => {}) });
+    render(<CopyButton label="Copy code" value="echo test" />);
+    fireEvent.click(screen.getByRole("button"));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getByRole("button")).toHaveTextContent("Copy failed");
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByRole("button")).toHaveTextContent("Copy code");
+  } finally {
+    vi.useRealTimers();
+  }
 });

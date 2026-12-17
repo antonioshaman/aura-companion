@@ -25,8 +25,10 @@ describe("Playground", () => {
 
     const realChat = screen.getByTestId("playground-real-chat-stack");
     // This is the same status strip mounted by TopBar in a live session.
-    expect(screen.getAllByRole("group", { name: "Session activity" }).length).toBeGreaterThanOrEqual(3);
+    expect(within(screen.getByTestId("activity-states")).getAllByRole("group", { name: "Session activity" }).length).toBeGreaterThanOrEqual(3);
     expect(realChat).toBeTruthy();
+    // Completed answers expose a copy action even without a tool result.
+    expect(screen.getAllByText("Copy reply").length).toBeGreaterThan(0);
 
     // Dynamic tool permission should be visible inside the integrated ChatView.
     expect(within(realChat).getByText("dynamic:code_interpreter")).toBeTruthy();
