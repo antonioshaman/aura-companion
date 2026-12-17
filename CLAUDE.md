@@ -119,3 +119,7 @@ Anything users in Russia open (the auraco.space landing, any future site/Mini Ap
 ## Production deployment
 
 Run under systemd with `KillMode=process`, and set `COMPANION_ALLOWED_ORIGIN` to every non-localhost origin the browser uses (else the WS upgrade is rejected → `Connection timeout` after `Session started`). Details: [docs/architecture/production-deployment.md](docs/architecture/production-deployment.md).
+
+## Mandatory UI/UX workflow
+
+For every UI/UX change, read DESIGN.md and apply [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) including the relevant accessibility and interaction references. For terminal, CLI, streaming output or keyboard-driven console changes also apply [TUI Design](https://github.com/gfargo/tui-design-skill) including the relevant visual, interaction and protocol references. Read each SKILL.md from the repository if unavailable locally. Inspect third-party scripts and dependencies before execution. Document the audit, verify narrow layouts, focus, reduced motion and both themes, and test ANSI and Unicode for terminal changes.

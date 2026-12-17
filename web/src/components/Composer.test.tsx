@@ -672,7 +672,7 @@ describe("Composer layout", () => {
 
   it("send button has consistent dimensions", () => {
     // Verifies the send button has explicit sizing classes for consistent layout.
-    // Both mobile (w-10 h-10) and desktop (w-9 h-9) send buttons exist in JSDOM.
+    // Both mobile (w-11 h-11) and desktop (w-9 h-9) send buttons exist in JSDOM.
     render(<Composer sessionId="s1" />);
     const sendBtns = screen.getAllByTitle("Send message");
     expect(sendBtns.length).toBeGreaterThanOrEqual(1);
@@ -827,6 +827,19 @@ describe("Composer save prompt", () => {
 // ─── Toolbar interactions ────────────────────────────────────────────────────
 
 describe("Composer toolbar interactions", () => {
+  // Both responsive action rows operate the same save panel without submitting.
+  it("exposes prompt expansion on both message action groups", () => {
+    render(<Composer sessionId="s1" />);
+    expect(screen.getAllByRole("group", { name: "Message actions" })).toHaveLength(2);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message input" }), { target: { value: "Review" } });
+    const buttons = screen.getAllByTitle("Save as prompt");
+    fireEvent.click(buttons[0]);
+    for (const button of buttons) expect(button.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(buttons[1]);
+    for (const button of buttons) expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(mockSendToSession).not.toHaveBeenCalled();
+  });
+
   it("mobile upload image button triggers file input", () => {
     // Validates the mobile upload image button opens the file picker via hidden input.
     const { container } = render(<Composer sessionId="s1" />);
@@ -883,7 +896,7 @@ describe("Composer toolbar interactions", () => {
   });
 
   it("mobile send button dispatches message when text is entered", () => {
-    // Validates the mobile send button (w-10 h-10) can send messages.
+    // Validates the mobile send button (w-11 h-11) can send messages.
     const { container } = render(<Composer sessionId="s1" />);
     const textarea = container.querySelector("textarea")!;
     fireEvent.change(textarea, { target: { value: "Mobile message" } });

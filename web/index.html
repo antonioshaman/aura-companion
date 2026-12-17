@@ -13,7 +13,14 @@
     <title>Aura Companion</title>
   </head>
   <body class="bg-cc-bg text-cc-fg">
-    <div id="root"></div>
+    <!-- Remains usable if the entry module fails before React can mount. -->
+    <div id="root">
+      <main class="boot-recovery mx-auto max-w-md px-5 py-12 space-y-3">
+        <h1 class="text-xl font-semibold">Aura Companion</h1>
+        <p role="status">Loading sessions…</p>
+        <p>If loading stalls, <a class="underline underline-offset-4" href="/?recovery=1#/settings">open settings without restoring the last session</a>.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,3 +1,4 @@
+import { SessionActivity } from "./TopBar.js";
 import { ChatAccessibilityDemo } from "./ChatAccessibilityDemo.js";
 import { useState, useEffect, useMemo } from "react";
 import { PermissionBanner } from "./PermissionBanner.js";
@@ -1119,6 +1120,15 @@ export function Playground() {
           </div>
         </Section>
 
+        <Section title="Session activity" description="Agent, current tool, model and Council reviewer">
+          <div className="space-y-2 max-w-3xl">
+            <SessionActivity state="Running" tone="busy" tool="Read" model="claude-sonnet-4-5"
+              group={{ pairing: "claude+codex", status: "active", review: "reviewing" }} reviewer="Codex" />
+            <SessionActivity state="Restarting" tone="warning" model="gpt-5.2-codex" />
+            <SessionActivity state="CLI failed" tone="error" model="claude-sonnet-4-5" />
+          </div>
+        </Section>
+
         {/* ─── Real Chat Stack ──────────────────────────────── */}
         <Section
           title="Real Chat Stack"
@@ -1416,7 +1426,7 @@ export function Playground() {
                 canLoadResumeHistory={true}
                 resumeHistoryLoaded={false}
                 resumeModeLabel="Resuming"
-                resumeSourceSessionId="abc12345-9c80-4f5e-91b3-deadbeef0000"
+                resumeSourceSessionId="Проект-界-abc12345-9c80-4f5e-91b3-deadbeef0000"
                 sdkSessionCwd="/Users/skolte/Dev/aura-companion"
                 resumeHistoryLoading={false}
                 resumeHistoryError=""
@@ -1525,7 +1535,7 @@ export function Playground() {
             <ToolBlock
               name="Read"
               input={{
-                file_path: "/Users/stan/Dev/project/src/index.ts",
+                file_path: "/workspace/Проект/界/packages/companion/src/components/council/ObserverPanel.test.tsx",
                 offset: 10,
                 limit: 50,
               }}
@@ -2969,7 +2979,7 @@ export function Playground() {
                       step: "pulling_image",
                       label: "Pulling Docker image...",
                       status: "in_progress",
-                      detail: "Downloading layer 3/7 [=====>    ] 45%",
+                      detail: "Downloading layer 3 of 7 · 45%",
                     },
                   ] satisfies CreationProgressEvent[]
                 }

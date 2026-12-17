@@ -581,6 +581,10 @@ describe("MessageBubble - BashResultBlock", () => {
     });
     const { container } = render(<MessageBubble message={msg} />);
 
+    // Failure is communicated without relying on color. The disclosure exposes
+    // the same visible tail/full state to keyboard and screen reader users.
+    expect(screen.getByText("Tool failed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show all", expanded: false })).toBeTruthy();
     // Error styling applied to the pre element
     const errorPre = container.querySelector(".text-cc-error");
     expect(errorPre).toBeTruthy();
@@ -591,6 +595,7 @@ describe("MessageBubble - BashResultBlock", () => {
 
     // Click "Show all" to expand
     fireEvent.click(screen.getByText("Show all"));
+    expect(screen.getByRole("button", { name: "Show tail", expanded: true })).toBeTruthy();
     // After expansion, footer shows total line count
     expect(screen.getByText(/25 lines/)).toBeTruthy();
     expect(screen.getByText("Show tail")).toBeTruthy();
@@ -801,14 +806,14 @@ describe("MessageBubble - ContentBlockRenderer", () => {
       content: "",
       contentBlocks: [
         { type: "tool_use", id: "tu-linked", name: "Bash", input: { command: "echo ok" } },
-        { type: "tool_result", tool_use_id: "tu-linked", content: "ok" },
+        { type: "tool_result", tool_use_id: "tu-linked", content: "head\n" + "ok\n".repeat(19) + "tail" },
       ],
     });
-    const { container } = render(<MessageBubble message={msg} />);
+    render(<MessageBubble message={msg} />);
 
-    // BashResultBlock wraps output in a rounded-lg bg-cc-code-bg div
-    const resultContainers = container.querySelectorAll(".rounded-lg.bg-cc-code-bg");
-    expect(resultContainers.length).toBeGreaterThan(0);
+    // Only linked Bash output offers the 20-line tail and full log toggle.
+    expect(screen.getByText("last 20 of 21")).toBeTruthy();
+    expect(screen.getByText(/tail$/).closest("pre")?.parentElement?.classList.contains("bg-cc-code-bg")).toBe(true);
   });
 
   it("renders non-Bash tool_result as generic pre block (not BashResultBlock)", () => {

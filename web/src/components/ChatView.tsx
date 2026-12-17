@@ -190,10 +190,10 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     useStore((s) => s.sessions.get(sessionId)?.sessionGroupRole) === "observer";
 
   return (
-    <div data-testid="chatview" className="flex flex-col h-full min-h-0">
+    <div data-testid="chatview" className="flex flex-col h-full min-h-0 min-w-0 bg-cc-bg">
       {/* CLI disconnected / reconnecting / error banner */}
       {showCliBanner && (
-        <div className="px-4 py-2 bg-cc-warning/10 border-b border-cc-warning/20 text-center flex items-center justify-center gap-3">
+        <div role={reconnectError ? "alert" : "status"} className="px-3 py-2 bg-cc-warning/10 border-b border-cc-warning/20 flex flex-wrap items-center justify-center gap-2 [overflow-wrap:anywhere]">
           {reconnectError ? (
             <>
               <span className="text-xs text-cc-error font-medium">
@@ -233,7 +233,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
           a dead session is not "reconnecting", and showing the spinner would
           re-introduce the recovery affordance the terminal banner suppresses. */}
       {connStatus === "disconnected" && !cliFailure && (
-        <div className="px-4 py-2.5 bg-gradient-to-r from-cc-warning/8 to-cc-warning/4 border-b border-cc-warning/15 flex items-center justify-center gap-2 animate-[fadeSlideIn_0.3s_ease-out]">
+        <div className="px-3 py-2 bg-cc-warning/10 border-b border-cc-warning/20 flex items-center justify-center gap-2">
           <span className="w-3 h-3 rounded-full border-2 border-cc-warning/30 border-t-cc-warning animate-spin" />
           <span className="text-xs text-cc-warning font-medium">
             Reconnecting to session...

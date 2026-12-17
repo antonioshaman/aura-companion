@@ -29,7 +29,7 @@
   --color-cc-primary-hover: #e08b6b;
   --color-cc-user-bubble: #f0efe8;
   --color-cc-border: rgba(31,30,29,0.12);
-  --color-cc-muted: #6f6e69;
+  --color-cc-muted: #62625e;
   --color-cc-sidebar: #f5f4ef;
   --color-cc-input-bg: #ffffff;
   --color-cc-code-bg: #f5f4ef;
@@ -195,19 +195,19 @@
 
 /* Dark mode overrides */
 .dark {
-  --color-cc-bg: #262624;
+  --color-cc-bg: #191b1d;
   --color-cc-fg: #faf9f5;
-  --color-cc-card: #141413;
-  --color-cc-elevated: #30302e;
+  --color-cc-card: #202326;
+  --color-cc-elevated: #2b2f32;
   --color-cc-primary: #d97757;
-  --color-cc-focus: #d97757;
+  --color-cc-focus: #ffac87;
   --color-cc-primary-hover: #e08b6b;
-  --color-cc-user-bubble: #30302e;
+  --color-cc-user-bubble: #272c30;
   --color-cc-border: rgba(222,220,209,0.15);
-  --color-cc-muted: #c2c0b6;
-  --color-cc-sidebar: #1e1e1c;
-  --color-cc-input-bg: #141413;
-  --color-cc-code-bg: #141413;
+  --color-cc-muted: #b2b8bc;
+  --color-cc-sidebar: #121416;
+  --color-cc-input-bg: #202326;
+  --color-cc-code-bg: #111315;
   --color-cc-code-fg: #d4d4d4;
   --color-cc-hover: rgba(222,220,209,0.06);
   --color-cc-active: rgba(222,220,209,0.10);
@@ -216,7 +216,7 @@
   /* Desaturated amber (was #f6e05e lemon, the brightest pixel on the page,
      saarinen S-2); ~8:1 on cc-bg, ~10:1 on cc-card. */
   --color-cc-warning: #e0b45a;
-  --color-cc-sidebar-footer: #141413;
+  --color-cc-sidebar-footer: #121416;
   --color-cc-separator: rgba(222,220,209,0.08);
   --color-cc-info: #63b3ed;
   --color-cc-merged: #b794f4;
@@ -565,4 +565,13 @@ select {
 /* xterm renders whole rows only; stretch the viewport to fill leftover pixels */
 .xterm .xterm-viewport {
   height: 100% !important;
+}
+
+/* React replaces this static fallback on mount. Avoid flashing it on fast loads. */
+@keyframes reveal-boot-recovery {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+.boot-recovery {
+  animation: reveal-boot-recovery 0s 1.5s backwards;
 }

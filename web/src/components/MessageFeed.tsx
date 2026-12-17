@@ -938,9 +938,9 @@ export function MessageFeed({ sessionId }: { sessionId: string }) {
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="h-full overflow-y-auto overflow-x-hidden overscroll-y-contain px-4 sm:px-6 py-5 sm:py-8"
+        className="h-full overflow-y-auto overflow-x-hidden overscroll-y-contain [scrollbar-gutter:stable] px-3 sm:px-6 py-4 sm:py-6"
       >
-        <div className="max-w-3xl mx-auto space-y-5 sm:space-y-7">
+        <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5">
           <ResumeIndicator
             canLoadResumeHistory={canLoadResumeHistory}
             resumeHistoryLoaded={resumeHistoryLoaded}
@@ -982,7 +982,7 @@ export function MessageFeed({ sessionId }: { sessionId: string }) {
 
           {/* Compacting context indicator */}
           {sessionStatus === "compacting" && (
-            <div className="flex items-center gap-2 text-[11px] text-cc-warning font-mono-code pl-10 py-1">
+            <div className="flex items-center gap-2 text-xs text-cc-warning font-mono-code sm:pl-10 py-1">
               <svg
                 className="w-3.5 h-3.5 animate-spin shrink-0"
                 viewBox="0 0 16 16"
@@ -999,14 +999,14 @@ export function MessageFeed({ sessionId }: { sessionId: string }) {
 
           {/* Generation stats bar */}
           {sessionStatus === "running" && elapsed > 0 && (
-            <div className="flex items-center gap-2 text-[11px] text-cc-muted font-mono-code pl-10 stats-glow py-1">
-              <span className="inline-block w-2 h-2 rounded-full bg-cc-primary animate-[typing-breathe_1.5s_ease-in-out_infinite]" />
-              <span className="text-cc-fg/70">Generating</span>
-              <span className="text-cc-muted/30">|</span>
+            <div role="group" aria-label="Generation statistics" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-cc-muted font-mono-code sm:pl-10 py-1">
+              <span className="inline-block w-1.5 h-3 rounded-sm bg-cc-primary" />
+              <span className="text-cc-fg">Generating</span>
+              <span aria-hidden="true" className="text-cc-muted">·</span>
               <span className="tabular-nums">{formatElapsed(elapsed)}</span>
               {(streamingOutputTokens ?? 0) > 0 && (
                 <>
-                  <span className="text-cc-muted/30">|</span>
+                  <span aria-hidden="true" className="text-cc-muted">·</span>
                   <span className="tabular-nums">{formatTokenCount(streamingOutputTokens!)} tokens</span>
                 </>
               )}

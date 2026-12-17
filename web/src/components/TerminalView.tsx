@@ -24,8 +24,15 @@ interface TerminalViewProps {
 function getTerminalTheme(dark: boolean) {
   return {
     background: dark ? "#141413" : "#1e1e1e",
-    foreground: "#d4d4d4",
-    cursor: "#d4d4d4",
+    foreground: "#e6e5df",
+    cursorAccent: "#141413",
+    red: "#ff9087",
+    green: "#99d6a5",
+    yellow: "#ebce83",
+    blue: "#90baff",
+    magenta: "#d9a6ef",
+    cyan: "#85d5da",
+    cursor: "#ffb38a",
     selectionBackground: "rgba(255, 255, 255, 0.2)",
   };
 }
@@ -62,7 +69,9 @@ export function TerminalView({
       if (cancelled || !terminalRef.current) return;
 
       const xterm = new Terminal({
-        cursorBlink: true,
+        cursorBlink: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+        minimumContrastRatio: 4.5,
+        lineHeight: 1.15,
         screenReaderMode: true,
         fontSize: FONT_SIZE,
         fontFamily: FONT_FAMILY,
@@ -75,6 +84,9 @@ export function TerminalView({
 
       xtermRef.current = xterm;
       fitRef.current = fit;
+
+      const container = terminalRef.current;
+      if (container.clientWidth && container.clientHeight) fit.fit();
 
       // Spawn terminal on server then connect WebSocket
       api
@@ -100,7 +112,7 @@ export function TerminalView({
               onOpen: () => {
                 // WebSocket is now open — send the actual fitted dimensions
                 // (ResizeObserver may have fired before the socket was ready)
-                fit.fit();
+                if (container.clientWidth && container.clientHeight) fit.fit();
                 connectionRef.current?.sendResize(xterm.cols, xterm.rows);
               },
             },
@@ -115,9 +127,12 @@ export function TerminalView({
       const inputDisposable = xterm.onData((data) => connectionRef.current?.sendInput(data));
 
       // Handle resize — also handles initial sizing once layout is ready
-      const container = terminalRef.current!;
+
       const resizeObserver = new ResizeObserver(() => {
+        if (cancelled || !container.clientWidth || !container.clientHeight) return;
+        const { cols, rows } = xterm;
         fit.fit();
+        if (cols === xterm.cols && rows === xterm.rows) return;
         connectionRef.current?.sendResize(xterm.cols, xterm.rows);
       });
       resizeObserver.observe(container);
@@ -143,7 +158,7 @@ export function TerminalView({
     // Falls back after 2s to avoid blocking forever if the font fails to load.
     const fontReady = document.fonts.load(`${FONT_SIZE}px ${FONT_FAMILY.split(",")[0]}`);
     const timeout = new Promise<void>((r) => setTimeout(r, 2000));
-    Promise.race([fontReady, timeout]).then(init);
+    Promise.race([fontReady, timeout]).then(init, init);
 
     return () => {
       cancelled = true;
@@ -163,6 +178,7 @@ export function TerminalView({
   useEffect(() => {
     if (!visible) return;
     if (!fitRef.current || !xtermRef.current) return;
+    if (!terminalRef.current?.clientWidth || !terminalRef.current.clientHeight) return;
     fitRef.current.fit();
     connectionRef.current?.sendResize(xtermRef.current.cols, xtermRef.current.rows);
   }, [visible]);
@@ -183,8 +199,8 @@ export function TerminalView({
 
   const terminalFrame = (
     <div
-      className={`flex flex-col shadow-2xl overflow-hidden border border-cc-border ${
-        embedded ? "h-full" : "w-[90vw] max-w-4xl h-[70vh]"
+      className={`flex flex-col overflow-hidden ${
+        embedded ? "h-full" : "w-[96vw] sm:w-[90vw] max-w-4xl h-[70dvh] shadow-2xl border border-cc-border"
       }`}
       style={{ background: darkMode ? "#141413" : "#1e1e1e" }}
       onClick={(e) => e.stopPropagation()}
@@ -223,7 +239,7 @@ export function TerminalView({
       )}
 
       {/* Terminal container */}
-      <div ref={terminalRef} data-terminal-input role="region" aria-label={title ? `Terminal: ${title}` : "Terminal output and input"} className={`flex-1 min-h-0 ${embedded ? "" : "p-1"}`} />
+      <div ref={terminalRef} data-terminal-input role="region" aria-label={title ? `Terminal: ${title}` : "Terminal output and input"} className={`flex-1 min-h-0 focus-within:ring-1 focus-within:ring-inset focus-within:ring-cc-primary`} />
     </div>
   );
 

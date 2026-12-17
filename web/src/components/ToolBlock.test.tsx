@@ -794,3 +794,16 @@ describe("ToolIcon - additional types", () => {
     expect(svg?.querySelector("rect")).toBeTruthy();
   });
 });
+
+// Long Unicode paths may wrap on a phone. Opening a tool must expose its full
+// details and update the button state without changing the accessible name.
+it("announces tool detail expansion for keyboard users", async () => {
+  const { axe } = await import("vitest-axe");
+  const path = "/资料/тест/" + "a".repeat(90) + ".ts";
+  const { container } = render(<ToolBlock name="Read" input={{ file_path: path }} toolUseId="read-path" />);
+  const button = screen.getByRole("button", { name: /Read/, expanded: false });
+  fireEvent.click(button);
+  expect(screen.getByRole("button", { name: /Read/, expanded: true })).toBe(button);
+  expect(container.textContent).toContain(path);
+  expect(await axe(container)).toHaveNoViolations();
+});

@@ -440,7 +440,7 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
 
   return (
     <div className="shrink-0 px-0 sm:px-6 pt-0 sm:pt-3 pb-5 sm:pb-4 bg-cc-input-bg sm:bg-transparent">
-      <div className="max-w-3xl mx-auto">
+      <div className="@container max-w-3xl mx-auto">
         {/* Image thumbnails */}
         {images.length > 0 && (
           <div className="flex items-center gap-2 mb-2 px-3 sm:px-0 flex-wrap">
@@ -515,10 +515,10 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
         )}
 
         {/* Input container: flat separator on mobile, card on desktop */}
-        <div className={`relative overflow-visible transition-all duration-200 border-t border-cc-separator sm:border sm:border-cc-border sm:bg-cc-input-bg/95 sm:rounded-[16px] sm:backdrop-blur-sm composer-card ${
+        <div className={`relative overflow-visible border-t sm:border sm:rounded-xl bg-cc-input-bg transition-colors motion-reduce:transition-none [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-cc-focus ${
           isPlan
-            ? "sm:border-cc-primary/40 sm:shadow-[0_10px_30px_rgba(217,119,87,0.08)]"
-            : ""
+            ? "border-cc-primary/60"
+            : "border-cc-border"
         } focus-within:border-cc-primary/70`}>
           {/* Slash command menu */}
           {slashMenuOpen && filteredCommands.length > 0 && (
@@ -641,12 +641,12 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
             </div>
           )}
 
-          {/* Mobile toolbar: mode toggle + model switcher + secondary actions (hidden on sm+) */}
-          <div className="flex items-center gap-1.5 px-3 pt-1.5 pb-0.5 sm:hidden">
+          {/* Mobile toolbar: mode and model (hidden on sm+) */}
+          <div className="flex items-center justify-between gap-2 px-2 pt-1 @min-[35rem]:hidden">
             <button
               onClick={toggleMode}
               disabled={!isConnected}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[12px] font-semibold transition-all border select-none shrink-0 ${
+              className={`flex items-center gap-1.5 min-h-11 px-2 py-1 rounded-md text-[12px] font-semibold transition-colors border select-none shrink-0 ${
                 !isConnected
                   ? "opacity-30 cursor-not-allowed text-cc-muted border-transparent"
                   : isPlan
@@ -655,6 +655,7 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
               }`}
               title="Toggle mode (Shift+Tab)"
               aria-description={modeView.description}
+              aria-keyshortcuts="Shift+Tab"
             >
               {isPlan ? (
                 <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
@@ -670,46 +671,10 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
               <span>{modeView.label}</span>
             </button>
 
-            <ModelSwitcher sessionId={sessionId} />
-
-            <div className="flex-1" />
-
-            <button
-              onClick={() => {
-                const defaultName = text.trim().slice(0, 32);
-                setSavePromptName(defaultName || "");
-                setSavePromptError(null);
-                setSavePromptOpen((v) => !v);
-              }}
-              disabled={!isConnected || !text.trim()}
-              className={`flex items-center justify-center w-8 h-8 rounded-md transition-colors ${
-                isConnected && text.trim()
-                  ? "text-cc-muted hover:text-cc-fg hover:bg-cc-hover cursor-pointer"
-                  : "text-cc-muted opacity-30 cursor-not-allowed"
-              }`}
-              title="Save as prompt"
-            >
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4">
-                <path d="M4 2.75h8A1.25 1.25 0 0113.25 4v9.25L8 10.5l-5.25 2.75V4A1.25 1.25 0 014 2.75z" />
-              </svg>
-            </button>
-
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={!isConnected}
-              className={`flex items-center justify-center w-8 h-8 rounded-md transition-colors ${
-                isConnected
-                  ? "text-cc-muted hover:text-cc-fg hover:bg-cc-hover cursor-pointer"
-                  : "text-cc-muted opacity-30 cursor-not-allowed"
-              }`}
-              title="Upload image"
-            >
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4">
-                <rect x="2" y="2" width="12" height="12" rx="2" />
-                <circle cx="5.5" cy="5.5" r="1" fill="currentColor" stroke="none" />
-                <path d="M2 11l3-3 2 2 3-4 4 5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
+            {/* Shrink only the trigger. Keep the menu anchored at the right edge. */}
+            <div className="min-w-0 [&>div>button]:min-h-11 [&>div>button]:max-w-full">
+              <ModelSwitcher sessionId={sessionId} />
+            </div>
           </div>
 
           {/* Plan-mode + discovery-skill refuse affordance.
@@ -761,7 +726,12 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
           )}
 
           {/* Textarea row */}
-          <div className="px-3 sm:px-3 pt-1 sm:pt-2.5">
+          <div className="flex items-start gap-2 px-3 py-1 sm:py-2">
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+              className="mt-2.5 size-4 shrink-0 text-cc-primary">
+              <path d="m3 4 4 4-4 4m5 0h5" />
+            </svg>
             <textarea
               ref={textareaRef}
               value={text}
@@ -778,18 +748,56 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
                 : "Waiting for CLI connection..."}
               aria-describedby={cliFailed ? `cli-failed-banner-${sessionId}` : undefined}
               rows={1}
-              className="w-full px-1 py-1.5 text-base sm:text-sm bg-transparent resize-none rounded-sm focus-visible:outline-2 focus-visible:outline-cc-focus focus-visible:outline-offset-2 text-cc-fg font-sans-ui placeholder:text-cc-muted disabled:opacity-50 overflow-y-auto"
+              className="w-full min-w-0 px-1 py-1.5 text-base sm:text-[15px] leading-6 caret-cc-primary bg-transparent resize-none rounded-sm focus-visible:outline-2 focus-visible:outline-cc-focus focus-visible:outline-offset-2 text-cc-fg font-sans-ui placeholder:text-cc-muted disabled:opacity-50 overflow-y-auto"
               style={{ minHeight: "36px", maxHeight: "200px" }}
             />
           </div>
 
           {/* Mobile action row (hidden on sm+) */}
-          <div className="flex items-center justify-end gap-1 px-3 pb-1 sm:hidden">
+          <div role="group" aria-label="Message actions" className="flex items-center gap-1 px-2 pb-1 @min-[35rem]:hidden">
+            <button
+              onClick={() => {
+                const defaultName = text.trim().slice(0, 32);
+                setSavePromptName(defaultName || "");
+                setSavePromptError(null);
+                setSavePromptOpen((v) => !v);
+              }}
+              disabled={!isConnected || !text.trim()}
+              className={`flex items-center justify-center w-11 h-11 rounded-md transition-colors ${
+                isConnected && text.trim()
+                  ? "text-cc-muted hover:text-cc-fg hover:bg-cc-hover cursor-pointer"
+                  : "text-cc-muted opacity-30 cursor-not-allowed"
+              }`}
+              title="Save as prompt"
+              aria-expanded={savePromptOpen}
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4">
+                <path d="M4 2.75h8A1.25 1.25 0 0113.25 4v9.25L8 10.5l-5.25 2.75V4A1.25 1.25 0 014 2.75z" />
+              </svg>
+            </button>
+
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!isConnected}
+              className={`flex items-center justify-center w-11 h-11 rounded-md transition-colors ${
+                isConnected
+                  ? "text-cc-muted hover:text-cc-fg hover:bg-cc-hover cursor-pointer"
+                  : "text-cc-muted opacity-30 cursor-not-allowed"
+              }`}
+              title="Upload image"
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4">
+                <rect x="2" y="2" width="12" height="12" rx="2" />
+                <circle cx="5.5" cy="5.5" r="1" fill="currentColor" stroke="none" />
+                <path d="M2 11l3-3 2 2 3-4 4 5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div className="flex-1" />
             {/* Send/stop */}
             {isRunning ? (
               <button
                 onClick={handleInterrupt}
-                className="flex items-center justify-center w-10 h-10 rounded-lg bg-cc-error/10 hover:bg-cc-error/20 text-cc-error transition-colors cursor-pointer"
+                className="flex items-center justify-center w-11 h-11 rounded-lg bg-cc-error/10 hover:bg-cc-error/20 text-cc-error transition-colors cursor-pointer"
                 title="Stop generation"
               >
                 <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
@@ -800,22 +808,22 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
               <button
                 onClick={handleSend}
                 disabled={!canSend}
-                className={`flex items-center justify-center w-10 h-10 rounded-full transition-all duration-200 ${
+                className={`flex items-center justify-center w-11 h-11 rounded-lg transition-colors ${
                   canSend
-                    ? "bg-cc-primary hover:bg-cc-primary-hover active:scale-95 text-white cursor-pointer shadow-[0_4px_16px_rgba(217,119,87,0.25)]"
+                    ? "bg-cc-primary-btn hover:bg-cc-primary-btn-hover text-white cursor-pointer"
                     : "bg-cc-hover text-cc-muted cursor-not-allowed"
                 }`}
                 title="Send message"
               >
-                <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
-                  <path d="M3 2l11 6-11 6V9.5l7-1.5-7-1.5V2z" />
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                  <path d="M8 13V3m-5 5 5-5 5 5" />
                 </svg>
               </button>
             )}
           </div>
 
           {/* Desktop action bar: + bookmark mode spacer model send (hidden on mobile) */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 pb-2">
+          <div role="group" aria-label="Message actions" className="hidden @min-[35rem]:flex items-center gap-1.5 px-2.5 py-1.5 border-t border-cc-border/60">
             {/* + button (image upload) */}
             <button
               onClick={() => fileInputRef.current?.click()}
@@ -847,6 +855,7 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
                   : "text-cc-muted opacity-30 cursor-not-allowed"
               }`}
               title="Save as prompt"
+              aria-expanded={savePromptOpen}
             >
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4">
                 <path d="M4 2.75h8A1.25 1.25 0 0113.25 4v9.25L8 10.5l-5.25 2.75V4A1.25 1.25 0 014 2.75z" />
@@ -857,7 +866,7 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
             <button
               onClick={toggleMode}
               disabled={!isConnected}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-semibold transition-all border select-none shrink-0 ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-semibold transition-colors border select-none shrink-0 ${
                 !isConnected
                   ? "opacity-30 cursor-not-allowed text-cc-muted border-transparent"
                   : isPlan
@@ -866,6 +875,7 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
               }`}
               title="Toggle mode (Shift+Tab)"
               aria-description={modeView.description}
+              aria-keyshortcuts="Shift+Tab"
             >
               {isPlan ? (
                 <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
@@ -885,7 +895,9 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
             <div className="flex-1" />
 
             {/* Model switcher */}
-            <ModelSwitcher sessionId={sessionId} />
+            <div className="min-w-0 [&>div>button]:max-w-full">
+              <ModelSwitcher sessionId={sessionId} />
+            </div>
 
             {/* Send/stop */}
             {isRunning ? (
@@ -902,15 +914,15 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
               <button
                 onClick={handleSend}
                 disabled={!canSend}
-                className={`flex items-center justify-center w-9 h-9 rounded-full transition-all duration-200 ${
+                className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
                   canSend
-                    ? "bg-cc-primary hover:bg-cc-primary-hover hover:scale-105 text-white cursor-pointer shadow-[0_4px_16px_rgba(217,119,87,0.25)]"
+                    ? "bg-cc-primary-btn hover:bg-cc-primary-btn-hover text-white cursor-pointer"
                     : "bg-cc-hover text-cc-muted cursor-not-allowed"
                 }`}
                 title="Send message"
               >
-                <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
-                  <path d="M3 2l11 6-11 6V9.5l7-1.5-7-1.5V2z" />
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                  <path d="M8 13V3m-5 5 5-5 5 5" />
                 </svg>
               </button>
             )}

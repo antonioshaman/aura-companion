@@ -73,7 +73,7 @@ describe("ResumeIndicator", () => {
         resumeHistoryLoading={false}
       />,
     );
-    expect(screen.getByTestId("resume-indicator-progress")).toHaveTextContent(
+    expect(screen.getByRole("status")).toHaveTextContent(
       /Scroll to top to load older transcript/,
     );
 
@@ -85,7 +85,7 @@ describe("ResumeIndicator", () => {
         resumeHistoryLoading={true}
       />,
     );
-    expect(screen.getByTestId("resume-indicator-progress")).toHaveTextContent(
+    expect(screen.getByRole("status")).toHaveTextContent(
       /Loading older transcript\.\.\./,
     );
 
@@ -97,7 +97,7 @@ describe("ResumeIndicator", () => {
         resumeHistoryLoading={false}
       />,
     );
-    expect(screen.getByTestId("resume-indicator-progress")).toHaveTextContent(
+    expect(screen.getByRole("status")).toHaveTextContent(
       /Loaded all available prior transcript/,
     );
   });

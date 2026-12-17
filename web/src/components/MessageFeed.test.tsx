@@ -345,6 +345,7 @@ describe("MessageFeed - generation stats bar", () => {
     render(<MessageFeed sessionId={sid} />);
 
     expect(screen.getByText("Generating")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Generation statistics" })).toBeTruthy();
   });
 
   it("does not render stats bar when session is idle", () => {
@@ -367,6 +368,7 @@ describe("MessageFeed - generation stats bar", () => {
     render(<MessageFeed sessionId={sid} />);
 
     expect(screen.getByText("Generating")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Generation statistics" })).toBeTruthy();
     // Should show "2.5k" token count
     expect(screen.getByText(/2\.5k/)).toBeTruthy();
   });

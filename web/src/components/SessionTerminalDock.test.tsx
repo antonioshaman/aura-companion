@@ -125,3 +125,37 @@ describe("SessionTerminalDock", () => {
     });
   });
 });
+
+// Closing a tab must be independently focusable without activating its parent.
+it("separates tab actions and identifies session activity", async () => {
+  const { axe } = await import("vitest-axe");
+  Object.assign(storeState, {
+    sessions: new Map([["s1", { cwd: "/repo", model: "Claude" }]]),
+    sessionStatus: new Map([["s1", "running"]]),
+    toolProgress: new Map([["s1", new Map([["id", { toolName: "Read" }]])]]),
+    groupBySessionId: new Map([["s1", "g"]]),
+    groups: new Map([["g", { pairing: "claude+codex", status: "reconnecting" }]]),
+  });
+  const { container } = render(<SessionTerminalDock sessionId="s1" />);
+  expect(screen.getByText("Tool · Read")).toBeInTheDocument();
+  expect(screen.getByText(/Reviewer · codex · Council reconnecting/)).toBeInTheDocument();
+  const tab = screen.getByRole("button", { name: "Terminal", pressed: true });
+  fireEvent.click(tab);
+  expect(storeState.setActiveQuickTerminalTabId).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Close Terminal terminal tab" }));
+  expect(storeState.closeQuickTerminalTab).toHaveBeenCalledWith("t1");
+  expect(storeState.setActiveQuickTerminalTabId).toHaveBeenCalledOnce();
+  expect(await axe(container)).toHaveNoViolations();
+});
+
+// A healthy browser socket does not guarantee a live CLI.
+it("prioritizes CLI failure over reconnecting and stale activity", () => {
+  Object.assign(storeState, {
+    connectionStatus: new Map([["s1", "connected"]]),
+    cliConnected: new Map([["s1", false]]),
+    cliReconnecting: new Map([["s1", true]]),
+    cliFailures: new Map([["s1", {}]]),
+  });
+  render(<SessionTerminalDock sessionId="s1" />);
+  expect(screen.getByRole("status")).toHaveTextContent("Agent · failed");
+});

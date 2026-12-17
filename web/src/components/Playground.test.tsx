@@ -24,6 +24,8 @@ describe("Playground", () => {
     expect(screen.getByText("Real Chat Stack")).toBeTruthy();
 
     const realChat = screen.getByTestId("playground-real-chat-stack");
+    // This is the same status strip mounted by TopBar in a live session.
+    expect(screen.getAllByRole("group", { name: "Session activity" }).length).toBeGreaterThanOrEqual(3);
     expect(realChat).toBeTruthy();
 
     // Dynamic tool permission should be visible inside the integrated ChatView.

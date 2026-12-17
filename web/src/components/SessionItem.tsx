@@ -371,6 +371,7 @@ export function SessionItem({
   return (
     <div className="relative group">
       <button
+        aria-current={isActive ? "page" : undefined}
         onClick={() => onSelect(s.id)}
         onDoubleClick={(e) => {
           e.preventDefault();
@@ -382,7 +383,7 @@ export function SessionItem({
             onStartRename(s.id, label);
           }
         }}
-        className={`w-full flex items-center gap-2 py-2 pl-2.5 pr-12 min-h-[44px] rounded-lg transition-all duration-100 cursor-pointer relative ${
+        className={`w-full flex items-center gap-2 py-2 pl-2.5 pr-12 min-h-[44px] rounded-lg transition-colors duration-100 cursor-pointer relative ${
           isActive
             ? "bg-cc-active"
             : "hover:bg-cc-hover"
@@ -392,7 +393,7 @@ export function SessionItem({
         <span
           aria-hidden
           className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-full transition-all duration-150 ${
-            isActive ? "h-5 bg-cc-primary" : "h-0 bg-transparent"
+            isActive ? "h-6 bg-cc-primary" : "h-0 bg-transparent"
           }`}
         />
 
@@ -454,7 +455,7 @@ export function SessionItem({
                 because the suffix carries the same info as accessible text
                 (so screen readers read the role once, not twice). */}
             <span
-              className={`text-[12.5px] font-medium truncate block leading-snug ${
+              className={`text-[13px] font-medium truncate block leading-snug ${
                 isActive ? "text-cc-fg" : "text-cc-fg/90"
               } ${isRecentlyRenamed ? "animate-name-appear" : ""}`}
               onAnimationEnd={() => onClearRecentlyRenamed(s.id)}

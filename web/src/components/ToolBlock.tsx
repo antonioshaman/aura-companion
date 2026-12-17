@@ -74,22 +74,24 @@ export function ToolBlock({
 
   return (
     <div
-      className="border border-cc-border rounded-[10px] overflow-hidden bg-cc-card tool-card"
+      className="min-w-0 overflow-hidden rounded-md border border-cc-border bg-cc-sidebar [overflow-wrap:anywhere]"
       data-tool-use-id={toolUseId}
     >
       <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-cc-hover transition-colors cursor-pointer"
+        className="w-full flex min-h-9 items-center gap-2 px-2.5 py-1.5 text-left focus-visible:-outline-offset-2 hover:bg-cc-hover transition-colors cursor-pointer"
       >
         <svg
           viewBox="0 0 16 16"
           fill="currentColor"
-          className={`w-3 h-3 text-cc-muted transition-transform duration-200 shrink-0 ${open ? "rotate-90" : ""}`}
+          className={`w-3 h-3 text-cc-muted motion-safe:transition-transform duration-200 shrink-0 ${open ? "rotate-90" : ""}`}
         >
           <path d="M6 4l4 4-4 4" />
         </svg>
         <ToolIcon type={iconType} />
-        <span className="text-xs font-medium text-cc-fg">{label}</span>
+        <span className="min-w-0 text-xs font-semibold text-cc-fg">{label}</span>
         {preview && (
           <span className="text-xs text-cc-muted truncate flex-1 font-mono-code">
             {preview}
@@ -135,9 +137,9 @@ function EditBlock({ input, toolUseId }: { input: Record<string, unknown>; toolU
     <div data-tool-use-id={toolUseId}>
       {/* Single-line header: Edit fileName [all] */}
       <div className="flex items-center gap-1.5 py-0.5">
-        <span className="text-[11px] font-medium text-emerald-600/70 dark:text-emerald-400/70">Edit</span>
+        <span className="text-xs font-semibold text-cc-fg">Edit</span>
         {fileName && (
-          <span className="text-[11px] font-mono-code text-cc-fg/70">{fileName}</span>
+          <span className="min-w-0 text-xs font-mono-code text-cc-muted [overflow-wrap:anywhere]">{fileName}</span>
         )}
         {replaceAll && (
           <span className="text-[9px] uppercase tracking-wider font-semibold text-amber-600/70 dark:text-amber-400/70">all</span>
@@ -156,8 +158,9 @@ function EditBlock({ input, toolUseId }: { input: Record<string, unknown>; toolU
           {isTall && (
             <button
               type="button"
+              aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
-              className="relative z-10 mt-1 text-[11px] text-cc-muted/40 hover:text-cc-muted/70 cursor-pointer transition-colors"
+              className="relative z-10 mt-1 text-[11px] text-cc-muted hover:text-cc-fg cursor-pointer transition-colors"
             >
               {expanded ? "Show less" : `Show all ${diffLineCount} lines`}
             </button>
@@ -182,7 +185,7 @@ function EditBlock({ input, toolUseId }: { input: Record<string, unknown>; toolU
           })}
         </div>
       ) : (
-        <pre className="mt-1 text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap leading-relaxed">
+        <pre className="mt-1 text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed">
           {JSON.stringify(input, null, 2)}
         </pre>
       )}
@@ -198,11 +201,11 @@ function BashBlock({ input, toolUseId }: { input: Record<string, unknown>; toolU
   return (
     <div data-tool-use-id={toolUseId}>
       {desc && (
-        <div className="text-[11px] text-cc-muted/50 mb-1 italic">{desc}</div>
+        <div className="text-xs text-cc-muted mb-1.5 [overflow-wrap:anywhere]">{desc}</div>
       )}
-      <div className="rounded-lg bg-cc-code-bg px-3 py-2 overflow-x-auto">
-        <pre className="text-[12px] font-mono-code text-cc-code-fg leading-relaxed whitespace-pre-wrap break-words">
-          <span className="text-cc-muted/40 select-none">$ </span>{command}
+      <div className="rounded-md border-l-2 border-cc-primary bg-cc-code-bg px-3 py-2">
+        <pre className="text-xs sm:text-[13px] font-mono-code text-cc-code-fg leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <span aria-hidden="true" className="font-semibold text-cc-focus select-none">$ </span>{command}
         </pre>
       </div>
     </div>
@@ -239,7 +242,7 @@ function ToolDetail({ name, input }: { name: string; input: Record<string, unkno
       return <SendMessageDetail input={input} />;
     default:
       return (
-        <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+        <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed max-h-60 overflow-y-auto">
           {JSON.stringify(input, null, 2)}
         </pre>
       );
@@ -301,7 +304,7 @@ function EditToolDetail({ input }: { input: Record<string, unknown> }) {
           ))}
         </div>
       ) : (
-        <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+        <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed max-h-60 overflow-y-auto">
           {JSON.stringify(input, null, 2)}
         </pre>
       )}
@@ -406,7 +409,7 @@ function TaskDetail({ input }: { input: Record<string, unknown> }) {
         </span>
       )}
       {!!input.prompt && (
-        <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">
+        <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed max-h-40 overflow-y-auto">
           {String(input.prompt)}
         </pre>
       )}
@@ -418,7 +421,7 @@ function TodoWriteDetail({ input }: { input: Record<string, unknown> }) {
   const todos = input.todos as Array<{ content?: string; status?: string; activeForm?: string }> | undefined;
   if (!Array.isArray(todos)) {
     return (
-      <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+      <pre className="text-[11px] text-cc-muted font-mono-code whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed max-h-60 overflow-y-auto">
         {JSON.stringify(input, null, 2)}
       </pre>
     );

@@ -57,21 +57,22 @@ export function ResumeIndicator({
 
   if (!resumeHistoryLoaded) {
     return (
-      <div className="rounded-xl border border-cc-border bg-cc-card p-3" data-testid="resume-indicator-cta">
-        <div className="flex items-center justify-between gap-3">
+      <div className="rounded-lg border border-cc-border bg-cc-card p-3 [overflow-wrap:anywhere]" data-testid="resume-indicator-cta">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-cc-fg">
               {resumeModeLabel} existing Claude thread
             </p>
-            <p className="text-[11px] text-cc-muted mt-1">
+            <p className="text-xs font-mono-code text-cc-muted mt-1">
               {resumeSourceSessionId}{" "}
               {sdkSessionCwd ? `· ${formatResumeSourcePath(sdkSessionCwd)}` : ""}
             </p>
           </div>
           <button
             onClick={onLoadResumeHistory}
+            aria-busy={resumeHistoryLoading}
             disabled={resumeHistoryLoading}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-cc-fg bg-cc-card border border-cc-border rounded-lg hover:bg-cc-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            className="min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-cc-fg bg-cc-card border border-cc-border rounded-lg hover:bg-cc-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             {resumeHistoryLoading ? "Loading..." : "Load previous history"}
           </button>
@@ -86,7 +87,7 @@ export function ResumeIndicator({
   }
 
   return (
-    <div className="flex justify-center" data-testid="resume-indicator-progress">
+    <div role="status" className="flex justify-center" data-testid="resume-indicator-progress">
       <p className="text-[11px] text-cc-muted">
         {resumeHistoryHasMore
           ? resumeHistoryLoading

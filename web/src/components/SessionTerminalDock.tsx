@@ -55,6 +55,23 @@ export function SessionTerminalDock({
   const closeQuickTerminalTab = useStore((s) => s.closeQuickTerminalTab);
   const setActiveQuickTerminalTabId = useStore((s) => s.setActiveQuickTerminalTabId);
 
+  const model = useStore((s) => s.sessions.get(sessionId)?.model);
+  const state = useStore((s) => s.sessionStatus?.get(sessionId));
+  const connection = useStore((s) => s.connectionStatus?.get(sessionId));
+  const failed = useStore((s) => s.cliFailures?.has(sessionId));
+  const reconnecting = useStore((s) => s.cliReconnecting?.get(sessionId));
+  const offline = useStore((s) => s.cliConnected?.get(sessionId) === false);
+  const interruption = failed ? "failed"
+    : connection === "disconnected" ? "disconnected"
+    : reconnecting ? "reconnecting"
+    : connection === "connecting" ? "connecting"
+    : offline ? "CLI disconnected" : null;
+  const tool = useStore((s) => s.toolProgress?.get(sessionId)?.values().next().value?.toolName);
+  const group = useStore((s) => {
+    const id = s.groupBySessionId?.get(sessionId);
+    return id ? s.groups.get(id) : undefined;
+  });
+  const reviewer = useStore((s) => group && s.sessions.get(group.observerSessionId)?.model);
   const cwd = useStore((s) => {
     if (!currentSessionId) return null;
     return (
@@ -120,22 +137,20 @@ export function SessionTerminalDock({
             {quickTerminalTabs.map((tab) => (
               <div
                 key={tab.id}
-                onClick={() => setActiveQuickTerminalTabId(tab.id)}
-                className={`group inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+                className={`inline-flex items-center rounded-md border ${
                   activeQuickTerminalTabId === tab.id
-                    ? "text-cc-fg bg-cc-card border-cc-border"
-                    : "text-cc-muted bg-transparent border-transparent hover:text-cc-fg hover:bg-cc-hover"
+                    ? "text-cc-fg bg-cc-card border-cc-primary"
+                    : "text-cc-muted border-transparent hover:bg-cc-hover"
                 }`}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setActiveQuickTerminalTabId(tab.id);
-                  }
-                }}
               >
-                <span>{tab.label}</span>
+                <button
+                  type="button"
+                  aria-pressed={activeQuickTerminalTabId === tab.id}
+                  className="px-2 min-h-7 text-xs cursor-pointer focus-visible:outline-2"
+                  onClick={() => setActiveQuickTerminalTabId(tab.id)}
+                >
+                  {tab.label}
+                </button>
                 <button
                   type="button"
                   aria-label={`Close ${tab.label} terminal tab`}
@@ -143,7 +158,7 @@ export function SessionTerminalDock({
                     e.stopPropagation();
                     closeQuickTerminalTab(tab.id);
                   }}
-                  className="w-4 h-4 rounded-sm flex items-center justify-center text-cc-muted hover:text-cc-fg hover:bg-cc-hover"
+                  className="w-7 h-7 rounded-sm focus-visible:outline-2 cursor-pointer flex items-center justify-center text-cc-muted hover:text-cc-fg hover:bg-cc-hover"
                 >
                   ×
                 </button>
@@ -171,6 +186,16 @@ export function SessionTerminalDock({
         </div>
       </div>
 
+      {(interruption || connection || state || model || group || tool) && (
+        <div className="flex shrink-0 items-center gap-3 overflow-x-auto whitespace-nowrap bg-cc-sidebar border-b border-cc-border px-3 py-1 font-mono-code text-xs text-cc-fg">
+          <span role="status" className={failed || interruption?.includes("disconnected") ? "text-cc-error" : ""}>
+            Agent · {interruption || state || connection || "unknown"}
+          </span>
+          {tool && !interruption && <span>Tool · {tool}</span>}
+          {model && <span>{model}</span>}
+          {group && <span>Reviewer · {reviewer || group.pairing.split("+")[1]} · Council {group.status}</span>}
+        </div>
+      )}
       <div className="flex-1 min-h-0" style={{ background: "var(--terminal-bg, #141413)" }}>
         {quickTerminalTabs.map((tab) => (
           <div key={tab.id} className={activeQuickTerminalTabId === tab.id ? "h-full" : "hidden"}>

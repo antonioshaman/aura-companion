@@ -123,6 +123,10 @@ describe("TerminalView", () => {
     expect(h.conn.sendResize).toHaveBeenCalledWith(80, 24);
     h.handlers!.onData("hello");
     expect(xterm.written).toContain("hello");
+    // Preserve split escape sequences and mixed-width Unicode verbatim.
+    h.handlers!.onData("\x1b[3");
+    h.handlers!.onData("1mПривет 界 e\u0301\x1b[0m");
+    expect(xterm.written.join("")).toBe("hello\x1b[31mПривет 界 e\u0301\x1b[0m");
     h.handlers!.onExit(2);
     h.handlers!.onError("socket closed");
     expect(xterm.lines.join("")).toContain("[Process exited with code 2]");
@@ -152,4 +156,17 @@ describe("TerminalView", () => {
     expect(container.firstElementChild?.className).toContain("fixed inset-0");
     expect(screen.getByText("/repo")).toBeInTheDocument(); // falls back to cwd without a title
   });
+});
+
+// A network failure loading Meslo must still leave a usable fallback shell.
+it("opens with fallback fonts when font loading rejects", async () => {
+  const load = vi.spyOn(document.fonts, "load").mockRejectedValueOnce(new Error("offline"));
+  const count = h.xterms.length;
+  try {
+    render(<TerminalView cwd="/fallback" embedded />);
+    await waitFor(() => expect(h.xterms.length).toBe(count + 1));
+    expect(h.xterms.at(-1)?.options.minimumContrastRatio).toBe(4.5);
+  } finally {
+    load.mockRestore();
+  }
 });
