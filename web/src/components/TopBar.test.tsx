@@ -15,6 +15,9 @@ vi.mock("../ws.js", () => ({
 interface MockStoreState {
   currentSessionId: string | null;
   cliConnected: Map<string, boolean>;
+  cliFailures: Map<string, unknown>;
+  connectionStatus: Map<string, string>;
+  toolProgress: Map<string, Map<string, { toolName: string }>>;
   cliReconnecting: Map<string, boolean>;
   sessionStatus: Map<string, "idle" | "running" | "compacting" | null>;
   pendingPermissions: Map<string, Map<string, unknown>>;
@@ -27,13 +30,13 @@ interface MockStoreState {
   activeTab: "chat" | "diff";
   setActiveTab: ReturnType<typeof vi.fn>;
   markChatTabReentry: ReturnType<typeof vi.fn>;
-  sessions: Map<string, { cwd?: string; is_containerized?: boolean; permissionMode?: string }>;
+  sessions: Map<string, { model?: string; cwd?: string; is_containerized?: boolean; permissionMode?: string }>;
   sdkSessions: { sessionId: string; cwd?: string; containerId?: string; model?: string; backendType?: string; skillExposure?: { status: "on" | "off" | "unavailable"; reason?: string } }[];
   gitChangedFilesCount: Map<string, number>;
   // Council Mode slice: TopBar reads `groupBySessionId` + `groups` to
   // render ProviderBadges when the active session is in a group.
   groupBySessionId: Map<string, string>;
-  groups: Map<string, { pairing: string }>;
+  groups: Map<string, { pairing: string; status: string; observerSessionId: string; observerReviewing?: boolean; lastCheckpointAt?: number; lastPhase?: string }>;
 }
 
 let storeState: MockStoreState;
@@ -43,6 +46,9 @@ function resetStore(overrides: Partial<MockStoreState> = {}) {
     currentSessionId: "s1",
     cliConnected: new Map([["s1", true]]),
     cliReconnecting: new Map(),
+    cliFailures: new Map(),
+    connectionStatus: new Map(),
+    toolProgress: new Map(),
     sessionStatus: new Map([["s1", "idle"]]),
     pendingPermissions: new Map(),
     pendingCodexModelSwitches: new Map(),
@@ -185,5 +191,63 @@ describe("TopBar", () => {
     const { container } = render(<TopBar />);
     const results = await axe(container);
     expect(results).toHaveNoViolations();
+  });
+});
+
+describe("Session activity", () => {
+  // Keep the header consistent with the panel after the wake deadline.
+  it("reports stalled reviews instead of indefinite activity", () => {
+    storeState.groupBySessionId.set("s1", "group");
+    storeState.groups.set("group", {
+      pairing: "claude+codex", status: "active", observerSessionId: "review",
+      observerReviewing: true, lastCheckpointAt: Date.now() - 310_000, lastPhase: "review",
+    });
+    render(<TopBar />);
+    expect(screen.getByText("Reviewer · codex · stalled")).toBeInTheDocument();
+  });
+
+  // Review activity is confirmed by the server, not inferred from a running agent.
+  it("shows model, active tool and reviewer with accessible keyboard context", async () => {
+    const { axe } = await import("vitest-axe");
+    storeState.sessions.set("s1", { model: "Claude Sonnet" });
+    storeState.sessions.set("review", { model: "Codex" });
+    storeState.sessionStatus.set("s1", "running");
+    storeState.toolProgress.set("s1", new Map([["tool", { toolName: "Read" }]]));
+    storeState.groupBySessionId.set("s1", "group");
+    storeState.groups.set("group", {
+      pairing: "claude+codex", status: "active", observerSessionId: "review", observerReviewing: true, lastCheckpointAt: Date.now(), lastPhase: "review",
+    });
+    const { container } = render(<TopBar />);
+    const line = screen.getByRole("group", { name: "Session activity" });
+    expect(line).toHaveAttribute("tabindex", "0");
+    expect(line).toHaveTextContent("Claude Sonnet");
+    expect(line).toHaveTextContent("Tool · Read");
+    expect(line).toHaveTextContent("Reviewer · Codex · reviewing");
+    expect(screen.getByRole("status")).toHaveTextContent("Running");
+    expect(screen.getByRole("button", { name: "Session tab" })).toHaveAttribute("aria-pressed", "true");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  // Failure wins even when the last socket event said running and a restart is pending.
+  it("drops stale tool labels until both transports recover", () => {
+    storeState.sdkSessions = [{ sessionId: "s1", model: "Codex" }];
+    storeState.cliFailures.set("s1", {});
+    storeState.connectionStatus.set("s1", "disconnected");
+    storeState.cliReconnecting.set("s1", true);
+    storeState.sessionStatus.set("s1", "running");
+    storeState.toolProgress.set("s1", new Map([["tool", { toolName: "Read" }]]));
+    const { rerender } = render(<TopBar />);
+    expect(screen.getByRole("status")).toHaveTextContent("CLI failed");
+    expect(screen.queryByText("Tool · Read")).toBeNull();
+    storeState.cliFailures.clear();
+    rerender(<TopBar />);
+    expect(screen.getByRole("status")).toHaveTextContent("Disconnected");
+    storeState.connectionStatus.set("s1", "connected");
+    rerender(<TopBar />);
+    expect(screen.getByRole("status")).toHaveTextContent("Restarting");
+    storeState.cliReconnecting.clear();
+    rerender(<TopBar />);
+    expect(screen.getByText("Tool · Read")).toBeInTheDocument();
+    expect(screen.getByText("Codex")).toBeInTheDocument();
   });
 });

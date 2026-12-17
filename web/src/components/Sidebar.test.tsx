@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import type { SessionState, SdkSessionInfo } from "../types.js";
 
@@ -199,9 +199,12 @@ describe("Sidebar", () => {
     expect(buttons.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("renders 'No sessions yet.' when no sessions exist", () => {
+  it("renders 'No sessions yet.' when no sessions exist", async () => {
+    // An empty server response is distinct from a pending request.
     render(<Sidebar />);
-    expect(screen.getByText("No sessions yet.")).toBeInTheDocument();
+    expect(screen.getByText("Loading sessions…")).toBeInTheDocument();
+    expect(await screen.findByText("No sessions yet.")).toBeInTheDocument();
+    expect(screen.getByTestId("session-count")).toHaveTextContent("0");
   });
 
   it("renders session items for active sessions", () => {
@@ -1047,6 +1050,27 @@ describe("Sidebar", () => {
     expect(mockState.setConnectionStatus).not.toHaveBeenCalled();
   });
 
+  // Slow responses must not stack up every five seconds and block other requests.
+  it("aborts stalled session downloads and resumes polling", async () => {
+    vi.useFakeTimers();
+    try {
+      mockApi.listSessions.mockImplementationOnce((signal: AbortSignal) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("timeout")))),
+      );
+      const { unmount } = render(<Sidebar />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(mockApi.listSessions).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(mockApi.listSessions.mock.calls[0][0].aborted).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(mockApi.listSessions.mock.calls.length).toBeGreaterThan(1);
+      expect(screen.getByText("No sessions yet.")).toBeInTheDocument();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("poll gracefully handles API errors", async () => {
     // Verifies that when api.listSessions rejects, the Sidebar does not crash
     // and still renders correctly.
@@ -1054,11 +1078,13 @@ describe("Sidebar", () => {
 
     render(<Sidebar />);
 
-    // Should still render "No sessions yet." since the API call failed
-    await vi.waitFor(() => {
-      expect(mockApi.listSessions).toHaveBeenCalled();
-    });
-    expect(screen.getByText("No sessions yet.")).toBeInTheDocument();
+    // A failed request must never claim the user's history is empty.
+    expect(await screen.findByText("Couldn’t load sessions.")).toBeInTheDocument();
+    expect(screen.queryByText("No sessions yet.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No sessions yet.")).toBeInTheDocument();
+    expect(screen.getByTestId("session-count")).toHaveTextContent("0");
+    expect(mockApi.listSessions).toHaveBeenCalledTimes(2);
   });
 
   it("poll removes client-side sessions that the server no longer knows about", async () => {

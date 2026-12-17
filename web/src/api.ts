@@ -105,11 +105,12 @@ async function postWithStatus<T>(path: string, body?: object): Promise<{ status:
   return { status: res.status, body: json };
 }
 
-async function get<T = unknown>(path: string): Promise<T> {
+async function get<T = unknown>(path: string, signal?: AbortSignal): Promise<T> {
   const startedAt = nowMs();
   let failureTracked = false;
   try {
     const res = await fetch(`${BASE}${path}`, {
+      ...(signal ? { signal, cache: "no-store" as const } : {}),
       headers: { ...getAuthHeaders() },
     });
     if (!res.ok) {
@@ -1164,7 +1165,7 @@ export const api = {
       opts,
     ),
 
-  listSessions: () => get<SdkSessionInfo[]>("/sessions"),
+  listSessions: (signal?: AbortSignal) => get<SdkSessionInfo[]>("/sessions", signal),
 
   // Council Mode — REST bootstrap of group findings on browser reload /
   // late connect / reconnect race. Pairs with `group:review` live WS events;

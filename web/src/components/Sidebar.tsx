@@ -316,15 +316,24 @@ export function Sidebar() {
   const cliFailures = useStore((s) => s.cliFailures);
   const route = parseHash(hash);
 
-  // Poll for SDK sessions on mount
+  const [listState, setListState] = useState<"loading" | "ready" | "failed">("loading");
+  const [retry, setRetry] = useState(0);
+
+  // Allow only one list request at a time, including body download.
   useEffect(() => {
     let active = true;
+    let pending: AbortController | undefined;
     async function poll() {
+      if (pending) return;
+      const request = new AbortController();
+      pending = request;
+      const deadline = setTimeout(() => request.abort(), 15000);
       try {
-        const list = await api.listSessions();
+        const list = await api.listSessions(request.signal);
         if (active) {
           const store = useStore.getState();
           store.setSdkSessions(list, { fromServer: true });
+          setListState("ready");
           for (const s of list) {
             if (s.archived) continue;
             if (s.state !== "connected") continue;
@@ -370,16 +379,20 @@ export function Sidebar() {
           }
         }
       } catch {
-        // server not ready
+        if (active) setListState("failed");
+      } finally {
+        clearTimeout(deadline);
+        pending = undefined;
       }
     }
     poll();
     const interval = setInterval(poll, 5000);
     return () => {
       active = false;
+      pending?.abort();
       clearInterval(interval);
     };
-  }, []);
+  }, [retry]);
 
   useEffect(() => {
     const onHashChange = () => setHash(window.location.hash);
@@ -771,15 +784,15 @@ export function Sidebar() {
   return (
     <aside aria-label="Session sidebar" className="w-full md:w-[260px] h-full flex flex-col bg-cc-sidebar">
       {/* Header */}
-      <div className="p-3.5 pb-2">
+      <div className="px-3.5 py-3 border-b border-cc-border">
         <div className="flex items-center gap-2.5">
           <img src={logoSrc} alt="" className="w-6 h-6" />
-          <span className="text-[13px] font-semibold text-cc-fg tracking-tight">Aura Companion</span>
+          <span className="text-sm font-semibold text-cc-fg tracking-tight">Aura Companion</span>
           <button
             onClick={handleNewSession}
             title="New Session"
             aria-label="New Session"
-            className="ml-auto hidden md:flex w-8 h-8 rounded-lg bg-cc-primary hover:bg-cc-primary-hover text-white items-center justify-center transition-colors duration-150 cursor-pointer"
+            className="ml-auto hidden md:flex w-8 h-8 rounded-lg bg-cc-primary-btn hover:bg-cc-primary-btn-hover text-white items-center justify-center transition-colors duration-150 cursor-pointer"
           >
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3.5 h-3.5">
               <path d="M8 3v10M3 8h10" />
@@ -857,12 +870,30 @@ export function Sidebar() {
         );
       })()}
 
+      {/* Count user sessions separately from scheduled runs and archived history. */}
+      <div className="flex items-center justify-between px-4 pt-4 pb-2 text-xs font-medium text-cc-muted">
+        <span>Sessions</span>
+        {listState === "ready" && (
+          <span className="font-mono-code tabular-nums" data-testid="session-count">{activeSessions.length}</span>
+        )}
+      </div>
       {/* Session list */}
       <div className="flex-1 overflow-y-auto px-2.5 pb-2">
-        {activeSessions.length === 0 && cronSessions.length === 0 && archivedSessions.length === 0 ? (
-          <p className="px-3 py-8 text-xs text-cc-muted text-center leading-relaxed">
-            No sessions yet.
-          </p>
+        {listState === "failed" && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+            <span role="alert">Couldn’t load sessions.</span>
+            <button type="button" className="min-h-8 px-2 rounded-md hover:bg-cc-hover underline focus-visible:outline-2"
+              onClick={() => { setListState("loading"); setRetry((n) => n + 1); }}>
+              Retry
+            </button>
+          </div>
+        )}
+        {activeSessions.length === 0 && cronSessions.length === 0 && agentSessions.length === 0 && archivedSessions.length === 0 ? (
+          listState !== "failed" && (
+            <p role="status" className="px-3 py-8 text-xs text-cc-muted text-center leading-relaxed">
+              {listState === "ready" ? "No sessions yet." : "Loading sessions…"}
+            </p>
+          )
         ) : (
           <>
             {projectGroups.map((group, i) => (

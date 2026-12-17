@@ -102,3 +102,23 @@ describe("SessionCreationProgress", () => {
     expect(labels).toEqual(["Step 1", "Step 2", "Step 3"]);
   });
 });
+
+// Unknown durations must not imply a made-up percentage. Logs are keyboard buttons.
+it("labels progress and exposes log expansion", async () => {
+  const { axe } = await import("vitest-axe");
+  const { fireEvent } = await import("@testing-library/react");
+  const { container } = render(<SessionCreationProgress steps={[
+    { step: "pulling_image", label: "Pull image", status: "in_progress", detail: "layer" },
+  ]} />);
+  expect(screen.getByRole("progressbar", { name: "Pull image" }).hasAttribute("aria-valuenow")).toBe(false);
+  const toggle = screen.getByRole("button", { name: "Hide logs" });
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(await axe(container)).toHaveNoViolations();
+});
+
+// Startup can fail before the first event arrives.
+it("announces early errors", () => {
+  render(<SessionCreationProgress steps={[]} error="Startup failed" />);
+  expect(screen.getByRole("alert").textContent).toBe("Startup failed");
+});

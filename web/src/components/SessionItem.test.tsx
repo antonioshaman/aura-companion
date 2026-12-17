@@ -239,6 +239,7 @@ describe("SessionItem", () => {
     const { container } = render(<SessionItem {...buildProps({ isActive: true })} />);
     const btn = container.querySelector("button");
     expect(btn?.className).toContain("bg-cc-active");
+    expect(btn?.getAttribute("aria-current")).toBe("page");
   });
 
   // --- F2 shortcut ---

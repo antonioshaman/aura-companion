@@ -129,6 +129,7 @@ describe("ObserverPanel — state pills (5 explicit states)", () => {
     // wallops past the 90s deadline).
     render(<ObserverPanel sessionId={SESSION} nowMs={3_000} />);
     expect(screen.getByTestId("status-pill")).toHaveAttribute("data-state", "reviewing");
+    expect(screen.getByTestId("header-timestamp")).toHaveTextContent("reviewing since");
     // aria-busy="true" so SR users know an async task is in flight.
     expect(screen.getByTestId("status-pill")).toHaveAttribute("aria-busy", "true");
   });

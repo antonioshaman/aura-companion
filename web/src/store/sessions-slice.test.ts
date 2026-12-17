@@ -520,3 +520,19 @@ describe("Connection and session status", () => {
     expect(useStore.getState().pickupDrafts.get("b")).toBe("draft-b");
   });
 });
+
+// A full browser profile can reject writes while a private window still works.
+it("keeps switching sessions and importing names when storage is full", () => {
+  const full = () => { throw new DOMException("Full", "QuotaExceededError"); };
+  const target = Object.hasOwn(localStorage, "setItem") ? localStorage : Storage.prototype;
+  const write = vi.spyOn(target, "setItem").mockImplementation(full);
+  try {
+    useStore.getState().setCurrentSession("old");
+    useStore.getState().setSessionName("old", "Previous session");
+    expect(write).toHaveBeenCalled();
+    expect(useStore.getState().currentSessionId).toBe("old");
+    expect(useStore.getState().sessionNames.get("old")).toBe("Previous session");
+  } finally {
+    write.mockRestore();
+  }
+});

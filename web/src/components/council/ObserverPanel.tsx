@@ -115,12 +115,12 @@ function StatusPill({ state }: { state: ObserverPanelState }) {
           data-testid="status-pill"
           data-state={state.name}
           aria-busy="true"
-          className="flex items-center gap-2 text-cc-primary"
+          className="flex min-w-0 items-center gap-2 text-cc-fg"
         >
           <span aria-hidden="true" className="w-2 h-2 rounded-full bg-cc-primary animate-pulse" />
           <span className="text-xs font-medium">Reviewing</span>
           <span className="text-[10px] font-mono-code text-cc-muted">·</span>
-          <span className="text-[10px] font-mono-code text-cc-muted">{state.phase}</span>
+          <span className="text-xs font-mono-code text-cc-muted">{state.phase}</span>
         </div>
       );
     case "blocker-found":
@@ -191,7 +191,7 @@ function StatusPill({ state }: { state: ObserverPanelState }) {
           <span aria-hidden="true" className="w-2 h-2 rounded-full bg-cc-warning" />
           <span className="text-xs font-medium">Review stalled — relaunch?</span>
           <span className="text-[10px] font-mono-code text-cc-muted">·</span>
-          <span className="text-[10px] font-mono-code text-cc-muted">{state.phase}</span>
+          <span className="text-xs font-mono-code text-cc-muted">{state.phase}</span>
         </div>
       );
     case "queued-dropped": {
@@ -395,19 +395,19 @@ export function ObserverPanel({
       data-state={state.name}
       aria-label="Observer panel"
       style={{ width: `${width}px` }}
-      className="h-full flex flex-col border-l border-cc-border bg-cc-card"
+      className="h-full max-w-full flex flex-col border-l border-cc-border bg-cc-card"
     >
       {/* Header */}
       <div className="shrink-0 px-3 py-2.5 border-b border-cc-border bg-cc-card flex items-center gap-2">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="text-[10px] uppercase tracking-wider font-mono-code text-cc-muted">Observer</span>
+          <span className="text-xs font-semibold text-cc-fg">Observer</span>
           <ProviderBadges pairing={group.pairing} size="compact" />
         </div>
         <button
           type="button"
           onClick={handleCollapse}
           aria-label="Collapse observer panel"
-          className="text-cc-muted hover:text-cc-fg p-1 rounded cursor-pointer"
+          className="text-cc-muted hover:text-cc-fg p-2 rounded cursor-pointer"
         >
           <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5" aria-hidden="true">
             <path d="M11 3.5L7 8l4 4.5V3.5z" />
@@ -416,10 +416,10 @@ export function ObserverPanel({
       </div>
 
       {/* Status row + last-checkpoint timestamp */}
-      <div className="shrink-0 px-3 py-2 border-b border-cc-border flex items-center justify-between gap-2">
+      <div className="shrink-0 px-3 py-2 border-b border-cc-border flex flex-wrap items-center justify-between gap-2 [overflow-wrap:anywhere]">
         <StatusPill state={state} />
         {(state.name === "sleeping" || state.name === "reviewing") && (
-          <span className="text-[10px] text-cc-muted font-mono-code" data-testid="header-timestamp">
+          <span className="text-[11px] text-cc-muted font-mono-code tabular-nums" data-testid="header-timestamp">
             {(() => {
               const at = state.name === "sleeping" ? state.lastCheckpointAt : state.reviewingSince;
               const now = typeof nowMs === "number" ? nowMs : Date.now();

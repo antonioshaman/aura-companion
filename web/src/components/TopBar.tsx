@@ -1,11 +1,65 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { deriveObserverPanelState } from "../observer-panel-state.js";
+import { useState, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useStore } from "../store.js";
 import { parseHash } from "../utils/routing.js";
 import { AiValidationToggle } from "./AiValidationToggle.js";
 import { ProviderBadges } from "./council/index.js";
 import { ToolkitStatusPill } from "./ToolkitStatusPill.js";
 
+import type { SdkSessionInfo } from "../types.js";
+
 type WorkspaceTab = "chat" | "diff";
+
+interface SessionActivityProps {
+  state: string;
+  tone?: "normal" | "busy" | "error" | "warning";
+  tool?: string;
+  model?: string;
+  plan?: boolean;
+  group?: { pairing: string; status: string; review?: string };
+  reviewer?: string;
+  exposure?: SdkSessionInfo["skillExposure"];
+}
+
+// A fixed-height, scrollable line keeps the transcript stationary as the
+// agent changes tools. Only state changes enter the live region.
+export function SessionActivity({
+  state, tone = "normal", tool, model, plan, group, reviewer, exposure,
+}: SessionActivityProps) {
+  const marker = {
+    normal: "bg-cc-success",
+    busy: "bg-cc-primary",
+    error: "bg-cc-error",
+    warning: "bg-cc-warning",
+  }[tone];
+  return (
+    <div
+      role="group"
+      aria-label="Session activity"
+      tabIndex={0}
+      className="flex h-8 items-center gap-3 overflow-x-auto whitespace-nowrap border-y border-cc-border bg-cc-sidebar px-3 sm:px-5 font-mono-code text-xs text-cc-fg [scrollbar-width:none] [&>*]:shrink-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cc-primary"
+    >
+      <span role="status" aria-atomic="true" className="inline-flex items-center gap-2 font-semibold">
+        <span aria-hidden="true" className={`size-2 rounded-full ${marker}`} />
+        {state}
+      </span>
+      <ToolkitStatusPill exposure={exposure} />
+      {tool && <span className="border-l border-cc-border pl-3">Tool · {tool}</span>}
+      {plan && <span>Plan mode</span>}
+      {model && <span className="max-w-[60vw] truncate border-l border-cc-border pl-3" title={model}><span className="sr-only">Model </span>{model}</span>}
+      {group && (
+        <>
+          <span className="border-l border-cc-border pl-3">Council · {group.status}</span>
+          <ProviderBadges pairing={group.pairing} size="compact" />
+          <span>
+            Reviewer · {reviewer || group.pairing.split("+")[1] || "unknown"}
+            {group.review && ` · ${group.review}`}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function TopBar() {
   const hash = useSyncExternalStore(
@@ -18,9 +72,15 @@ export function TopBar() {
   const route = useMemo(() => parseHash(hash), [hash]);
   const isSessionView = route.page === "session" || route.page === "home";
   const currentSessionId = useStore((s) => s.currentSessionId);
-  const cliConnected = useStore((s) => s.cliConnected);
-  const cliReconnecting = useStore((s) => s.cliReconnecting);
-  const sessionStatus = useStore((s) => s.sessionStatus);
+  const status = useStore((s) => currentSessionId ? s.sessionStatus.get(currentSessionId) : null);
+  const isConnected = useStore((s) => currentSessionId && s.cliConnected.get(currentSessionId));
+  const isReconnecting = useStore((s) => currentSessionId && s.cliReconnecting.get(currentSessionId));
+  const failed = useStore((s) => currentSessionId && s.cliFailures?.has(currentSessionId));
+  const connection = useStore((s) => currentSessionId && s.connectionStatus?.get(currentSessionId));
+  // Subscribe to the label only. Elapsed-time ticks should not repaint the header.
+  const tool = useStore((s) => currentSessionId
+    ? s.toolProgress?.get(currentSessionId)?.values().next().value?.toolName
+    : undefined);
   const pendingPermissionsCount = useStore((s) =>
     currentSessionId ? (s.pendingPermissions.get(currentSessionId)?.size ?? 0) : 0,
   );
@@ -42,30 +102,45 @@ export function TopBar() {
   const changedFilesCount = useStore((s) =>
     currentSessionId ? (s.gitChangedFilesCount.get(currentSessionId) ?? 0) : 0
   );
-  const status = currentSessionId ? (sessionStatus.get(currentSessionId) ?? null) : null;
-  const isConnected = currentSessionId ? (cliConnected.get(currentSessionId) ?? false) : false;
-  const isReconnecting = currentSessionId ? (cliReconnecting.get(currentSessionId) ?? false) : false;
-  // Council Mode — if the active session is in a group, surface the
-  // pairing as ProviderBadges in TopBar (PLAN T15.5).
-  const groupId = useStore((s) => (currentSessionId ? s.groupBySessionId.get(currentSessionId) : undefined));
-  const groupPairing = useStore((s) => (groupId ? s.groups.get(groupId)?.pairing : undefined));
+  const groupId = useStore((s) => currentSessionId && s.groupBySessionId.get(currentSessionId));
+  const group = useStore((s) => groupId ? s.groups.get(groupId) : undefined);
+  const findings = useStore((s) => groupId ? s.findings?.get(groupId) : undefined);
+  const dismissedStopIds = useStore((s) => s.dismissedStopIds);
+  // Use the observer panel's deadline even when its drawer is closed.
+  const [, refreshClock] = useState(0);
+  const observer = deriveObserverPanelState({ group, findings: findings ?? [], dismissedStopIds });
+  const expiresAt = observer?.name === "reviewing" ? observer.expiresAt : undefined;
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    const timer = setTimeout(() => refreshClock((n) => n + 1), Math.max(0, expiresAt - Date.now() + 1));
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
+  const review = observer?.name === "reviewing-stalled" ? "stalled"
+    : observer?.name === "blocker-found" ? "blocked"
+    : observer?.name === "reviewing" ? "reviewing" : undefined;
+  const reviewer = useStore((s) => group ? s.sessions.get(group.observerSessionId)?.model : undefined);
+  const sdkSession = sdkSessions.find((s) => s.sessionId === currentSessionId);
   const sessionName = currentSessionId
     ? (sessionNames?.get(currentSessionId) ||
-      sdkSessions.find((s) => s.sessionId === currentSessionId)?.name ||
+      sdkSession?.name ||
       `Session ${currentSessionId.slice(0, 8)}`)
     : null;
   const showWorkspaceControls = !!(currentSessionId && isSessionView);
   const showContextToggle = route.page === "session" && !!currentSessionId;
   const workspaceTabs: WorkspaceTab[] = ["chat", "diff"];
-  const statePill = pendingCodexSwitch
-    ? `Restarting to ${pendingCodexSwitch.requestedModel}`
-    : isReconnecting
-      ? "Restarting"
-      : pendingPermissionsCount > 0
-        ? "Waiting for approval"
-        : currentSession?.permissionMode === "plan"
-          ? "Plan mode"
-          : null;
+  // A failed CLI can coexist with a healthy WebSocket and stale tool progress.
+  function activity(): Pick<SessionActivityProps, "state" | "tone" | "tool"> {
+    if (failed) return { state: "CLI failed", tone: "error" };
+    if (connection === "disconnected") return { state: "Disconnected", tone: "error" };
+    if (pendingCodexSwitch) return { state: `Restarting to ${pendingCodexSwitch.requestedModel}`, tone: "warning" };
+    if (isReconnecting) return { state: "Restarting", tone: "warning" };
+    if (connection === "connecting") return { state: "Connecting", tone: "warning" };
+    if (!isConnected) return { state: "CLI disconnected", tone: "error" };
+    if (pendingPermissionsCount) return { state: "Waiting for approval", tone: "warning" };
+    if (status === "compacting") return { state: "Compacting", tone: "busy" };
+    if (status === "running") return { state: "Running", tone: "busy", tool };
+    return { state: "Ready" };
+  }
 
   const activateWorkspaceTab = (tab: WorkspaceTab) => {
     if (tab === "chat" && activeTab !== "chat" && currentSessionId) {
@@ -93,8 +168,8 @@ export function TopBar() {
   }, [showWorkspaceControls, workspaceTabs, activeTab, setActiveTab, markChatTabReentry, currentSessionId]);
 
   return (
-    <header data-testid="topbar" className="relative shrink-0 h-11 px-4 bg-cc-bg">
-      <div className="h-full flex items-center gap-1 min-w-0">
+    <header data-testid="topbar" className="relative min-w-0 shrink-0 bg-cc-bg">
+      <div className="h-11 px-2 sm:px-4 flex items-center gap-1 min-w-0">
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
           className={`flex items-center justify-center w-8 h-8 rounded-md transition-colors cursor-pointer shrink-0 ${
@@ -111,36 +186,29 @@ export function TopBar() {
         </button>
 
         {showWorkspaceControls && (
-          <div className="flex-1 flex items-center justify-start md:justify-center gap-0.5 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="h-full flex-1 flex items-center justify-start gap-0.5 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 onClick={() => activateWorkspaceTab("chat")}
-                className={`h-full px-3 text-[12px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 border-b-[1.5px] shrink-0 ${
+                className={`h-full px-1.5 sm:px-3 text-[12px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 border-b-[1.5px] shrink-0 focus-visible:-outline-offset-2 ${
                   activeTab === "chat"
                     ? "text-cc-fg border-cc-primary"
                     : "text-cc-muted hover:text-cc-fg border-transparent"
                 }`}
                 title={sessionName || "Session"}
                 aria-label="Session tab"
+                aria-pressed={activeTab === "chat"}
               >
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    !isConnected
-                      ? "bg-cc-muted opacity-45"
-                      : status === "running"
-                        ? "bg-cc-primary"
-                        : status === "compacting"
-                          ? "bg-cc-warning"
-                          : "bg-cc-success"
-                  }`} />
                   Session
               </button>
               <button
                 onClick={() => activateWorkspaceTab("diff")}
-                className={`h-full px-3 text-[12px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 border-b-[1.5px] shrink-0 ${
+                className={`h-full px-1.5 sm:px-3 text-[12px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 border-b-[1.5px] shrink-0 focus-visible:-outline-offset-2 ${
                   activeTab === "diff"
                     ? "text-cc-fg border-cc-primary"
                     : "text-cc-muted hover:text-cc-fg border-transparent"
                 }`}
                 aria-label="Diffs tab"
+                aria-pressed={activeTab === "diff"}
               >
                 Diffs
                 {changedFilesCount > 0 && (
@@ -152,18 +220,12 @@ export function TopBar() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 shrink-0">
-          {showWorkspaceControls && statePill && (
-            <span className="hidden md:inline-flex items-center rounded-full border border-cc-border bg-cc-card px-2.5 py-1 text-[11px] text-cc-muted">
-              {statePill}
-            </span>
-          )}
-          {showWorkspaceControls && (
-            <ToolkitStatusPill exposure={sdkSessions.find((s) => s.sessionId === currentSessionId)?.skillExposure} />
-          )}
-          {showWorkspaceControls && groupPairing && (
-            <ProviderBadges pairing={groupPairing} size="compact" />
-          )}
+        {showWorkspaceControls && sessionName && (
+          <span className="hidden md:block max-w-[40%] truncate px-3 text-sm font-medium text-cc-fg" title={sessionName}>
+            {sessionName}
+          </span>
+        )}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {showWorkspaceControls && currentSessionId && (
             <AiValidationToggle sessionId={currentSessionId} />
           )}
@@ -187,7 +249,17 @@ export function TopBar() {
           )}
         </div>
       </div>
-
+      {showWorkspaceControls && (
+        <SessionActivity
+          key={currentSessionId}
+          {...activity()}
+          model={currentSession?.model || sdkSession?.model}
+          plan={currentSession?.permissionMode === "plan"}
+          exposure={sdkSession?.skillExposure}
+          group={group && { pairing: group.pairing, status: group.status, review }}
+          reviewer={reviewer}
+        />
+      )}
     </header>
   );
 }

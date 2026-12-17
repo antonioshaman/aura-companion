@@ -63,8 +63,8 @@ export function MessageBubble({
 
   if (message.role === "user") {
     return (
-      <div className="flex justify-end animate-[userSlideIn_0.3s_ease-out]">
-        <div className="max-w-[85%] sm:max-w-[80%] px-3.5 sm:px-4 py-2.5 rounded-[16px] rounded-br-[6px] user-bubble-gradient text-cc-fg shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+      <div className="flex min-w-0 justify-end">
+        <div className="min-w-0 max-w-[94%] sm:max-w-[84%] px-3 sm:px-4 py-2.5 rounded-lg border-r-2 border-cc-primary bg-cc-user-bubble text-cc-fg [overflow-wrap:anywhere]">
           {message.origin === "auto_resume" && (
             // Sent by Aura after a usage limit reset, not typed by the user.
             <div className="text-[11px] text-cc-muted mb-1" data-testid="auto-resume-caption">
@@ -83,7 +83,7 @@ export function MessageBubble({
               ))}
             </div>
           )}
-          <div className="text-[13px] sm:text-[14px] leading-relaxed break-words">
+          <div className="text-sm sm:text-[15px] leading-relaxed break-words">
             <MarkdownContent text={message.content} />
           </div>
         </div>
@@ -93,7 +93,7 @@ export function MessageBubble({
 
   // Assistant message
   return (
-    <div className="animate-[fadeSlideIn_0.3s_ease-out]">
+    <div className="min-w-0 [overflow-wrap:anywhere]">
       <AssistantMessage message={message} isObserverSession={isObserverSession} />
     </div>
   );
@@ -377,7 +377,7 @@ function AssistantTextContent({ text, showCursor = false, isStreaming = false, i
 
 function MarkdownContent({ text, showCursor = false }: { text: string; showCursor?: boolean }) {
   return (
-    <div className="markdown-body text-[14px] sm:text-[15px] text-cc-fg leading-relaxed overflow-hidden">
+    <div className="markdown-body text-[14px] sm:text-[15px] text-cc-fg leading-relaxed overflow-hidden [&>p:has(+.stream-cursor)]:inline">
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -429,15 +429,10 @@ function MarkdownContent({ text, showCursor = false }: { text: string; showCurso
             if (isBlock) {
               const lang = match?.[1] || "";
               return (
-                <div className="my-2.5 rounded-xl overflow-hidden border border-cc-border shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+                <div className="my-3 rounded-lg overflow-hidden border border-cc-border">
                   {lang && (
                     <div className="px-3 py-1.5 bg-cc-code-bg border-b border-cc-border flex items-center gap-2">
-                      <div className="flex gap-1">
-                        <span className="w-2 h-2 rounded-full bg-cc-muted/20" />
-                        <span className="w-2 h-2 rounded-full bg-cc-muted/20" />
-                        <span className="w-2 h-2 rounded-full bg-cc-muted/20" />
-                      </div>
-                      <span className="text-[10px] text-cc-muted/70 font-mono-code uppercase tracking-wider">
+                      <span className="text-xs text-cc-muted font-mono-code">
                         {lang}
                       </span>
                     </div>
@@ -450,7 +445,7 @@ function MarkdownContent({ text, showCursor = false }: { text: string; showCurso
             }
 
             return (
-              <code className="px-1.5 py-0.5 rounded-md bg-cc-fg/[0.06] text-[12.5px] font-mono-code text-cc-fg/80 border border-cc-border/40">
+              <code className="px-1.5 py-0.5 rounded-md bg-cc-fg/[0.06] text-[0.9em] font-mono-code text-cc-fg [overflow-wrap:anywhere]">
                 {children}
               </code>
             );
@@ -483,7 +478,8 @@ function MarkdownContent({ text, showCursor = false }: { text: string; showCurso
       {showCursor && (
         <span
           data-testid="assistant-stream-cursor"
-          className="inline-block w-[3px] h-[18px] bg-cc-primary rounded-full ml-0.5 align-middle animate-[pulse-dot_1s_ease-in-out_infinite]"
+          aria-hidden="true"
+          className="stream-cursor inline-block w-[3px] h-[18px] bg-cc-primary rounded-full ml-0.5 align-middle motion-safe:animate-[pulse-dot_1s_ease-in-out_infinite]"
         />
       )}
     </div>
@@ -533,9 +529,10 @@ function ContentBlockRenderer({
       return <ToolAuthErrorBlock error={authError} />;
     }
     return (
-      <div className="rounded-lg bg-cc-code-bg overflow-hidden">
-        <pre className={`text-[12px] font-mono-code px-3 py-2 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto ${
-          isError ? "text-cc-error" : "text-cc-code-fg/60"
+      <div className={`rounded-md bg-cc-code-bg overflow-hidden border-l-2 ${isError ? "border-cc-error" : "border-cc-border"}`}>
+        {isError && <p className="px-3 pt-2 text-xs font-semibold text-cc-error">Tool failed</p>}
+        <pre className={`text-[12px] font-mono-code px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed max-h-60 overflow-y-auto ${
+          isError ? "text-cc-error" : "text-cc-code-fg"
         }`}>
           {content}
         </pre>
@@ -553,20 +550,23 @@ function BashResultBlock({ text, isError }: { text: string; isError: boolean }) 
   const rendered = showFull || !hasMore ? text : lines.slice(-20).join("\n");
 
   return (
-    <div className="rounded-lg bg-cc-code-bg overflow-hidden">
-      <pre className={`text-[12px] font-mono-code px-3 py-2 whitespace-pre-wrap leading-relaxed ${
-        isError ? "text-cc-error" : "text-cc-code-fg/60"
+    <div className={`rounded-md bg-cc-code-bg overflow-hidden border-l-2 ${isError ? "border-cc-error" : "border-cc-border"}`}>
+      {isError && <p className="px-3 pt-2 text-xs font-semibold text-cc-error">Tool failed</p>}
+      <pre className={`text-[12px] font-mono-code px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed ${
+        isError ? "text-cc-error" : "text-cc-code-fg"
       }`}>
         {rendered}
       </pre>
       {hasMore && (
         <div className="px-3 pb-1.5 flex items-center justify-between">
-          <span className={`text-[10px] ${isError ? "text-cc-error/50" : "text-cc-muted/40"}`}>
+          <span className={`text-xs tabular-nums ${isError ? "text-cc-error" : "text-cc-muted"}`}>
             {showFull ? `${lines.length} lines` : `last 20 of ${lines.length}`}
           </span>
           <button
+            type="button"
+            aria-expanded={showFull}
             onClick={() => setShowFull(!showFull)}
-            className="text-[10px] text-cc-muted/40 hover:text-cc-muted/70 transition-colors cursor-pointer"
+            className="min-h-7 text-xs font-medium text-cc-muted hover:text-cc-fg transition-colors cursor-pointer"
           >
             {showFull ? "Show tail" : "Show all"}
           </button>
@@ -604,12 +604,12 @@ function ToolAuthErrorBlock({ error }: { error: ParsedToolAuthError }) {
         type="button"
         onClick={() => setShowRaw((v) => !v)}
         aria-expanded={showRaw}
-        className="mt-1.5 text-[10px] text-cc-muted hover:text-cc-fg transition-colors cursor-pointer"
+        className="mt-1.5 min-h-7 text-xs font-medium text-cc-muted hover:text-cc-fg transition-colors cursor-pointer"
       >
         {showRaw ? "Hide raw" : "Show raw"}
       </button>
       {showRaw ? (
-        <pre className="mt-1 text-[11px] font-mono-code px-2 py-1.5 rounded bg-cc-code-bg text-cc-code-fg/70 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+        <pre className="mt-1 text-[11px] font-mono-code px-2 py-1.5 rounded bg-cc-code-bg text-cc-code-fg whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed max-h-60 overflow-y-auto">
           {error.raw}
         </pre>
       ) : null}
@@ -623,21 +623,23 @@ function ToolGroupBlock({ name, items }: { name: string; items: ToolGroupItem[] 
   const label = getToolLabel(name);
 
   return (
-    <div className="border border-cc-border rounded-[10px] overflow-hidden bg-cc-card tool-card">
+    <div className="min-w-0 overflow-hidden rounded-md border border-cc-border bg-cc-sidebar [overflow-wrap:anywhere]">
       <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-cc-hover transition-colors cursor-pointer"
+        className="w-full flex min-h-9 items-center gap-2 px-2.5 py-1.5 text-left focus-visible:-outline-offset-2 hover:bg-cc-hover transition-colors cursor-pointer"
       >
         <svg
           viewBox="0 0 16 16"
           fill="currentColor"
-          className={`w-3 h-3 text-cc-muted transition-transform shrink-0 ${open ? "rotate-90" : ""}`}
+          className={`w-3 h-3 text-cc-muted motion-safe:transition-transform shrink-0 ${open ? "rotate-90" : ""}`}
         >
           <path d="M6 4l4 4-4 4" />
         </svg>
         <ToolIcon type={iconType} />
-        <span className="text-xs font-medium text-cc-fg">{label}</span>
-        <span className="text-[10px] text-cc-muted bg-cc-hover rounded-full px-1.5 py-0.5 tabular-nums">
+        <span className="min-w-0 text-xs font-semibold text-cc-fg">{label}</span>
+        <span className="text-xs text-cc-muted font-mono-code tabular-nums">
           {items.length}
         </span>
       </button>
@@ -675,7 +677,7 @@ function ThinkingBlock({ text }: { text: string }) {
 
   return (
     <div>
-      <div className="markdown-body text-[13px] text-cc-fg/40 leading-relaxed italic">
+      <div className="markdown-body text-[13px] text-cc-muted leading-relaxed italic border-l-2 border-cc-border pl-3">
         <Markdown
           remarkPlugins={[remarkGfm]}
           components={{
@@ -684,7 +686,7 @@ function ThinkingBlock({ text }: { text: string }) {
             ol: ({ children }) => <ol className="list-decimal pl-4 mb-2 space-y-0.5">{children}</ol>,
             li: ({ children }) => <li>{children}</li>,
             code: ({ children }) => (
-              <code className="px-1 py-0.5 rounded bg-cc-fg/[0.03] text-cc-fg/40 font-mono-code text-[12px] not-italic">
+              <code className="px-1 py-0.5 rounded bg-cc-fg/[0.03] text-cc-fg font-mono-code text-[12px] not-italic">
                 {children}
               </code>
             ),
@@ -695,8 +697,9 @@ function ThinkingBlock({ text }: { text: string }) {
       </div>
       {isLong && !expanded && (
         <button
+          type="button"
           onClick={() => setExpanded(true)}
-          className="text-[11px] text-cc-muted/40 hover:text-cc-muted/70 cursor-pointer transition-colors"
+          className="text-[11px] text-cc-muted hover:text-cc-fg cursor-pointer transition-colors"
         >
           Show more
         </button>

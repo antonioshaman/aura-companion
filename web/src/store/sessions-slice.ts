@@ -17,7 +17,22 @@ function getInitialSessionNames(): Map<string, string> {
 
 function getInitialSessionId(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("cc-current-session") || null;
+  try {
+    return localStorage.getItem("cc-current-session") || null;
+  } catch {
+    return null;
+  }
+}
+
+// Session preferences are a cache. A quota error must not abort navigation
+// or interrupt the sidebar as it imports names from the server.
+function cachePreference(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Keep the live Zustand state usable when persistence is unavailable.
+  }
 }
 
 function getInitialCollapsedProjects(): Set<string> {
@@ -121,11 +136,7 @@ export const createSessionsSlice: StateCreator<AppState, [], [], SessionsSlice> 
   pendingDraftForNextSession: null,
 
   setCurrentSession: (id) => {
-    if (id) {
-      localStorage.setItem("cc-current-session", id);
-    } else {
-      localStorage.removeItem("cc-current-session");
-    }
+    cachePreference("cc-current-session", id || null);
     set({ currentSessionId: id });
   },
 
@@ -152,9 +163,9 @@ export const createSessionsSlice: StateCreator<AppState, [], [], SessionsSlice> 
     set((s) => {
       useDraftStore.getState().clear(sessionId);
       const sessionNames = deleteFromMap(s.sessionNames, sessionId);
-      localStorage.setItem("cc-session-names", JSON.stringify(Array.from(sessionNames.entries())));
+      cachePreference("cc-session-names", JSON.stringify(Array.from(sessionNames.entries())));
       if (s.currentSessionId === sessionId) {
-        localStorage.removeItem("cc-current-session");
+        cachePreference("cc-current-session", null);
       }
       // Cross-slice: drop the per-session panel preference + group record if any.
       // Council slice owns its own state; we persist the trimmed panel maps
@@ -166,8 +177,8 @@ export const createSessionsSlice: StateCreator<AppState, [], [], SessionsSlice> 
       const observerPanelWidth = new Map(s.observerPanelWidth);
       observerPanelWidth.delete(sessionId);
       try {
-        localStorage.setItem(COUNCIL_PANEL_OPEN_KEY, JSON.stringify(Array.from(observerPanelOpen.entries())));
-        localStorage.setItem(COUNCIL_PANEL_WIDTH_KEY, JSON.stringify(Array.from(observerPanelWidth.entries())));
+        cachePreference(COUNCIL_PANEL_OPEN_KEY, JSON.stringify(Array.from(observerPanelOpen.entries())));
+        cachePreference(COUNCIL_PANEL_WIDTH_KEY, JSON.stringify(Array.from(observerPanelWidth.entries())));
       } catch {
         /* quota / serialization failure — silent; not load-bearing */
       }
@@ -321,7 +332,7 @@ export const createSessionsSlice: StateCreator<AppState, [], [], SessionsSlice> 
     set((s) => {
       const sessionNames = new Map(s.sessionNames);
       sessionNames.set(sessionId, name);
-      localStorage.setItem("cc-session-names", JSON.stringify(Array.from(sessionNames.entries())));
+      cachePreference("cc-session-names", JSON.stringify(Array.from(sessionNames.entries())));
       return { sessionNames };
     }),
 
@@ -372,7 +383,7 @@ export const createSessionsSlice: StateCreator<AppState, [], [], SessionsSlice> 
       } else {
         collapsedProjects.add(projectKey);
       }
-      localStorage.setItem("cc-collapsed-projects", JSON.stringify(Array.from(collapsedProjects)));
+      cachePreference("cc-collapsed-projects", JSON.stringify(Array.from(collapsedProjects)));
       return { collapsedProjects };
     }),
 

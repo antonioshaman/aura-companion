@@ -350,6 +350,7 @@ describe("ChatView", () => {
     render(<ChatView sessionId="s1" />);
     // Should show reconnecting text (uses &hellip; entity, rendered as "Reconnecting…")
     expect(screen.getByText(/Reconnecting/)).toBeTruthy();
+    expect(screen.getByText(/Reconnecting/).closest('[role="status"]')).toBeTruthy();
     // The Reconnect button should NOT be visible during reconnecting
     expect(screen.queryByText("Reconnect")).toBeNull();
     // Spinner element should be present (identified by animate-spin class)
