@@ -34,6 +34,16 @@ export function handleSessionSubscribe(
   const data = ws.data as BrowserSocketData;
   data.subscribed = true;
   const lastAckSeq = Number.isFinite(lastSeq) ? Math.max(0, Math.floor(lastSeq)) : 0;
+  // Crash recovery can restore an older snapshot than the browser last saw.
+  // Correct only this subscriber. Never advance the server counter from client
+  // input or discard events still needed by other browsers.
+  const head = session.nextEventSeq - 1;
+  if (lastAckSeq > head) {
+    data.lastAckSeq = head;
+    const phase = session.stateMachine.phase;
+    sendToBrowser(ws, { type: "session_phase", phase, previousPhase: phase, reset_seq: head });
+    return;
+  }
   data.lastAckSeq = lastAckSeq;
 
   if (lastAckSeq === 0 && session.messageHistory.length > 0) {

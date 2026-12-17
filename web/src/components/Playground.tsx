@@ -1121,7 +1121,7 @@ export function Playground() {
         </Section>
 
         <Section title="Session activity" description="Agent, current tool, model and Council reviewer">
-          <div className="space-y-2 max-w-3xl">
+          <div data-testid="activity-states" className="space-y-2 max-w-3xl">
             <SessionActivity state="Running" tone="busy" tool="Read" model="claude-sonnet-4-5"
               group={{ pairing: "claude+codex", status: "active", review: "reviewing" }} reviewer="Codex" />
             <SessionActivity state="Restarting" tone="warning" model="gpt-5.2-codex" />
@@ -1132,7 +1132,7 @@ export function Playground() {
         {/* ─── Real Chat Stack ──────────────────────────────── */}
         <Section
           title="Real Chat Stack"
-          description="Integrated ChatView using real MessageFeed + PermissionBanner + Composer components"
+          description="On touch-only devices Enter adds a line. Use Send or Ctrl/⌘ + Enter to submit."
         >
           <div
             data-testid="playground-real-chat-stack"
@@ -1284,6 +1284,8 @@ export function Playground() {
             </Card>
             <Card label="Assistant message (markdown)">
               <MessageBubble message={MSG_ASSISTANT} />
+              <MessageBubble message={{ ...MSG_ASSISTANT, id: "copy-example", contentBlocks: [],
+                content: "Copy the reply or just the command.\n\n```sh\nbun run test\n```" }} />
             </Card>
             <Card label="Assistant message (with tool calls)">
               <MessageBubble message={MSG_ASSISTANT_TOOLS} />

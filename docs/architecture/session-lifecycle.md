@@ -133,3 +133,7 @@ including every background task it still runs (background Bash, `local_agent` su
 it fires most often on CLIs running many parallel subagents. The count of such tasks, tracked
 from `task_started` / `task_notification` frames, is logged with `delivery.drift_recovery`
 and summed in `backgroundTasksKilled`.
+
+### Browser cursor after snapshot rollback
+
+A browser can persist an event sequence before the server flushes its snapshot. When a subscriber reports a sequence greater than the restored head, the bridge replies to that socket with an unsequenced `session_phase` carrying `reset_seq = nextEventSeq - 1`. The browser only lowers its cursor for a live unsequenced correction. Replay and ordinary sequenced events retain duplicate suppression. Other subscribers, the server counter and the replay buffer remain intact. The optional field is ignored by older clients.

@@ -1477,6 +1477,12 @@ function handleParsedMessage(
     }
 
     case "session_phase": {
+      // Only a live, unsequenced correction may rewind the replay cursor.
+      const reset = data.reset_seq;
+      if (processSeq && data.seq === undefined && typeof reset === "number"
+        && Number.isSafeInteger(reset) && reset >= 0 && reset < getLastSeq(sessionId)) {
+        setLastSeq(sessionId, reset);
+      }
       const phase = data.phase;
       if (phase === "terminated") {
         store.setCliConnected(sessionId, false);

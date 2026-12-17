@@ -241,6 +241,31 @@ describe("Composer send button state", () => {
 // ─── Sending messages ────────────────────────────────────────────────────────
 
 describe("Composer sending messages", () => {
+  // Composition confirmation belongs to the input method, including Safari 229.
+  it.each([{ isComposing: true }, { keyCode: 229 }])("leaves IME Enter untouched %o", (event) => {
+    render(<Composer sessionId="s1" />);
+    const input = screen.getByLabelText("Message input");
+    fireEvent.change(input, { target: { value: "界" } });
+    expect(fireEvent.keyDown(input, { key: "Enter", ...event })).toBe(true);
+    expect(mockSendToSession).not.toHaveBeenCalled();
+  });
+
+  // Plain Enter on a phone inserts a newline, explicit keyboard submission still works.
+  it("preserves mobile newlines and sends with Ctrl+Enter", () => {
+    render(<Composer sessionId="s1" />);
+    const input = screen.getByLabelText("Message input");
+    fireEvent.change(input, { target: { value: "line" } });
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("pointer: coarse") }));
+    try {
+      expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(true);
+      expect(mockSendToSession).not.toHaveBeenCalled();
+      fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+      expect(mockSendToSession).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("pressing Enter sends the message via sendToSession", () => {
     const { container } = render(<Composer sessionId="s1" />);
     const textarea = container.querySelector("textarea")!;

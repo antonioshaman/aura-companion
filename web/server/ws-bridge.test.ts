@@ -1450,6 +1450,24 @@ describe("Browser handlers", () => {
     expect(replay.events[recIdx].seq).toBeLessThan(replay.events[createdIdx].seq);
   });
 
+  // One stale tab must not invalidate replay for another tab after a crash.
+  it("corrects an ahead-of-server cursor without changing the replay buffer", () => {
+    bridge.handleCLIOpen(makeCliSocket("s1"), "s1");
+    const stale = makeBrowserSocket("s1");
+    bridge.handleBrowserOpen(stale, "s1");
+    stale.send.mockClear();
+    bridge.handleBrowserMessage(stale, JSON.stringify({ type: "session_subscribe", last_seq: 99 }));
+    const correction = JSON.parse(stale.send.mock.calls[0][0]);
+    expect(correction).toMatchObject({ type: "session_phase", reset_seq: 2 });
+    expect(correction.seq).toBeUndefined();
+    const other = makeBrowserSocket("s1");
+    bridge.handleBrowserOpen(other, "s1");
+    bridge.handleBrowserMessage(other, JSON.stringify({ type: "session_subscribe", last_seq: 1 }));
+    expect(other.send.mock.calls.map(([raw]: [string]) => JSON.parse(raw))).toContainEqual(
+      expect.objectContaining({ type: "event_replay", events: [expect.objectContaining({ seq: 2 })] }),
+    );
+  });
+
   it("session_subscribe: replays buffered sequenced events after last_seq", async () => {
     const cli = makeCliSocket("s1");
     bridge.handleCLIOpen(cli, "s1");
