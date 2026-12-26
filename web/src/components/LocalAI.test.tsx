@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { axe } from "vitest-axe";
 import { useDraftStore } from "../store/drafts.js";
@@ -96,9 +96,21 @@ it("prevents a changed digest from resuming and requires explicit removal", asyn
 it("preserves drafts after an incomplete turn", async () => {
   open();
   fireEvent.change(await screen.findByLabelText("Local message"), {target:{value:"local only"}});
-  fetcher.mockResolvedValueOnce(result({type:"delta",text:"partial"}));
-  click("Send locally");
-  expect(await screen.findByRole("alert")).toHaveTextContent("interrupted");
+  // Explicitly separate streaming from EOF so a busy CI runner cannot race
+  // React's initial render, the delta and the interrupted-turn alert.
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  fetcher.mockResolvedValueOnce(new Response(new ReadableStream<Uint8Array>({
+    start(controller) { stream = controller; },
+  })));
+  await act(async () => { click("Send locally"); });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(field()).toBeDisabled();
+  await act(async () => {
+    stream.enqueue(new TextEncoder().encode(JSON.stringify({type:"delta",text:"partial"}) + "\n"));
+    stream.close();
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent("interrupted");
+  expect(field()).toBeEnabled();
   expect(field()).toHaveValue("local only");
   expect(fetcher).toHaveBeenCalledTimes(3);
 });
