@@ -2,6 +2,16 @@
 
 Use this mode on a single-operator self-hosted installation. The installation owner supplies the computer, model storage and electricity. Opening a hosted Aura page on a laptop does not move computation to the laptop. For laptop inference, run your own copy of Aura and Ollama there, or explicitly configure your own private model host.
 
+## Start from npm
+
+Install Bun, Node.js and Ollama on your machine. Choose an existing project and run the following command in its directory. Set `OLLAMA_NO_CLOUD=1` on the Ollama service for local-only inference.
+
+```bash
+COMPANION_LOCAL_AI=1 COMPANION_LOCAL_ROOT="$PWD" bunx aura-companion@latest serve --host 127.0.0.1
+```
+
+Open the address printed by Aura and choose **Local · Free**. Use **Full Local** for a Qwen Council without external review. Hybrid and Lite can share data with an external reviewer after confirmation.
+
 ## Start from this checkout
 
 Use a regular project folder on the machine running Aura. On Windows run Aura in WSL2. Use a project with an ordinary Git directory or no Git metadata. Protect your Aura access token. Anyone with access to this installation shares its local history and can approve actions.
@@ -29,10 +39,10 @@ Messages and approved tool outputs travel to the configured model host. Files an
 ## Limits and safety
 
 - Hardware fit is approximate. Disk estimates use the Aura process's model directory or home volume. Verify actual free space if Ollama stores weights on another volume. A model's context length and GPU usage affect memory.
-- Chat is text-only by default. Select Agent explicitly to offer tools to a model reporting tool support. Opening a conversation resets to Chat. Review the exact arguments. Approval is single-use, expires after five minutes and is lost on restart. Approval or refusal automatically starts one text-only follow-up. The native tool result is paired with the original call and its arguments. Restarting does not retry pending actions. A failed operation may require checking the project before retrying.
+- Chat is text-only by default. Select Agent explicitly to offer tools to a model reporting tool support. Returning to a conversation in the same tab can restore Agent mode. Review the exact arguments. Approval is single-use, expires after five minutes and is lost on restart. In a standard chat, deciding a model tool request starts one text-only follow-up. The native tool result is paired with the original call and its arguments. Restarting does not retry pending actions. A failed operation may require checking the project before retrying.
 - Tools list folders, read small text files, create files and replace a unique text match. A restricted terminal supports `pwd`, `git --version`, `git branch --show-current`, `git rev-parse --short HEAD` and `git ls-files`. Arbitrary shell commands, links, Git worktrees with a gitfile, hidden files and recognized secrets are restricted. Secret detection cannot identify all sensitive data.
 - History lives under `COMPANION_HOME/local-ai` (by default `~/.companion/local-ai`). It is stored as plain text with restricted permissions, scoped by project root and endpoint. Limit 50 conversations per scope and 512 KiB per conversation. Removing a model preserves conversations. A changed model digest requires a new chat. Use **Delete conversation** to remove individual chats.
-- One active operation per installation. A stopped stream can leave an interrupted entry. Refresh before retrying. No automatic transfer to Claude, Codex or a paid fallback. Local Council is outside this version.
+- One active operation per installation. A stopped stream can leave an interrupted entry. Refresh before retrying. No automatic transfer to Claude, Codex or a paid fallback. External Council review requires explicit consent.
 
 ## Model selection and measurements
 
@@ -40,7 +50,7 @@ The initial suggestion prefers an installed model that fits the short-context es
 
 Test speed sends a fixed, tool-free request for up to 64 generated tokens to the selected installed model. It uses no files or conversation history. Generation speed is eval_count × 1e9 / eval_duration, excluding prompt evaluation and loading. During longer operations the optional Ollama /api/ps probe reports the matching model allocation and GPU portion, not system-wide utilization. Samples start after 1.2 seconds, recur 2.5 seconds after each response and stop on completion or cancellation. Short generations may have no sample. Missing statistics never trigger a cloud fallback.
 
-## Local Qwen Council (Preview 4)
+## Local Qwen Council (Lite)
 
 On an opted-in installation, select **Council Mode → Local Qwen + Codex** or **Local Qwen + Claude** inside Local AI. These choices also follow the existing Claude pairs in the Claude session selector. Choose an installed Qwen model. The review runs through the corresponding signed-in CLI on the Aura host. Missing binaries or disabled Council/observer layers prevent selection. CLI discovery does not verify account validity. Codex requires a current CLI with support for isolated exec and its own signed-in profile. The reviewer may use subscription quota or incur charges.
 
@@ -48,14 +58,14 @@ This is per-turn review. Local Qwen remains responsible for generating code and 
 
 The Claude-led session groups retain their existing filesystem checkpoint protocol. The Qwen workflow evaluates answer text, not the contents of the actual working tree. Verify proposed code using the project's tests.
 
-## Local Council pipeline (Preview 5)
+## Local Council pipeline
 
 [Local Council guide](../local-council-preview.md) covers the nine user-initiated stages. The Preview 4 protocol remains available as Lite. The server validates the optional send field `pipeline` against the Council layer and the selected Qwen model. Full Local rejects external review fields. Hybrid requires per-turn consent except for local memory commands. Decisions inherit their scope only from the server's one-use in-memory proposal. Each approved implementation write is persisted before a reviewer call and a failed checkpoint pauses implementation. The next local step sees the review as evidence. Restoring history never recreates authority.
 
 The local adapter implements commands directly in local-pipeline.ts, without a CLI group or arbitrary skill execution. local-experts.ts runs ten independent Ollama generations and one synthesis with bounded concurrency. The COMPANION_LOCAL_EXPERT_CONCURRENCY override accepts 1 through 10. local-knowledge.ts uses fixed project stores. Local-only records are excluded from direct reviewer history. Answers generated from private inputs can still contain that information. The observer operates in a temporary directory on bounded excerpts without project tools. Test audits do not run project code.
 
-### Local Preview 6
+### Manual tests and automatic notes
 
-The Mac launcher opts into COMPANION_LOCAL_TESTS=1 for direct loopback requests. Agent /test requires an explicit one-time confirmation. The working directory is checked against the configured root. The shell runs with account privileges outside a sandbox. Stop or timeout signals the process group. Output is capped and stored in local history. Test execution does not invoke a reviewer.
+Manual shell tests are disabled by default in the npm package. Set `COMPANION_LOCAL_TESTS=1` to enable them for a direct loopback connection on a trusted single-user host. The Mac preview launcher sets this option by default. Agent /test requires an explicit one-time confirmation. The working directory is checked against the configured root. The shell runs with account privileges outside a sandbox. Stop or timeout signals the process group. Output is capped and stored in local history. Manual test commands and raw results stay out of subsequent model prompts. See the [Russian testing guide](../local-council-preview6.md).
 
 Local history snapshots include derived, unverified notes by default. COMPANION_LOCAL_MEMORY=0 disables automatic notes. Closing a view sends a best-effort finish request. Project and Ollama host scope constrain /prime recall. Use /learn for explicit project knowledge. Tab memory preserves drafts across switches without transferring conversations or permissions to another provider.
