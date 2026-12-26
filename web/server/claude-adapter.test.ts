@@ -2720,3 +2720,57 @@ describe("observer wake silence (W14, Claude parity)", () => {
     off();
   });
 });
+
+describe("native IDE controls", () => {
+  // A socket write is not evidence that Claude changed the connection.
+  it("rechecks native status after the correlated toggle without replacing MCP servers", async () => {
+    const ws = createMockSocket("sess-1");
+    adapter.attachWebSocket(ws);
+    const requests: string[] = [];
+    ws.send.mockImplementation((raw: string) => {
+      const { request, request_id } = JSON.parse(raw);
+      requests.push(request.subtype);
+      const status = requests.length === 1 ? "connected" : "disabled";
+      adapter.handleRawMessage(JSON.stringify({ type: "control_response", response: {
+        subtype: "success", request_id, response: {
+          mcpServers: [{ name: "ide", status, config: { type: "ws-ide", authToken: "hidden" } }],
+        },
+      } }));
+    });
+    expect(await adapter.editorStatus(false)).toBe("disabled");
+    expect(requests).toEqual(["mcp_status", "mcp_toggle", "mcp_status"]);
+    expect(browserMessageCb).not.toHaveBeenCalled();
+  });
+
+  // User MCP servers named ide must not be modified by the local command.
+  it("refuses a name collision", async () => {
+    const ws = createMockSocket("sess-1");
+    adapter.attachWebSocket(ws);
+    const result = adapter.editorStatus(true);
+    const { request_id } = JSON.parse(ws.send.mock.calls.at(-1)[0]);
+    adapter.handleRawMessage(JSON.stringify({ type: "control_response", response: {
+      subtype: "success", request_id, response: {
+        mcpServers: [{ name: "ide", status: "connected", config: { type: "stdio" } }],
+      },
+    } }));
+    expect(await result).toBe("unavailable");
+    expect(ws.send).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A transport replacement invalidates pending requests even if an old response arrives.
+it("does not toggle a newly attached editor after session replacement", async () => {
+  const ws = createMockSocket("sess-1");
+  adapter.attachWebSocket(ws);
+  const old = adapter.editorStatus(true);
+  const { request_id } = JSON.parse(ws.send.mock.calls.at(-1)[0]);
+  const next = createMockSocket("sess-1");
+  adapter.attachWebSocket(next);
+  adapter.handleRawMessage(JSON.stringify({ type: "control_response", response: {
+    subtype: "success", request_id, response: {
+      mcpServers: [{ name: "ide", status: "disabled", config: { type: "ws-ide" } }],
+    },
+  } }));
+  await expect(old).rejects.toThrow();
+  expect(next.send).not.toHaveBeenCalled();
+});

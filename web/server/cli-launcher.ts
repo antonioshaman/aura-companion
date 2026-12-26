@@ -3489,14 +3489,16 @@ export class CliLauncher {
     if (!stream) return;
     const reader = stream.getReader();
     const decoder = new TextDecoder();
-    const log = label === "stdout" ? console.log : console.error;
+
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         const text = decoder.decode(value);
         if (text.trim()) {
-          log(`[session:${sessionId}:${label}] ${text.trimEnd()}`);
+          const info = label === "stderr" && isCodexStartupNotice(text);
+          const log = info || label === "stdout" ? console.log : console.error;
+          log(`[session:${sessionId}:${info ? "info" : label}] ${text.trimEnd()}`);
         }
       }
     } catch {
@@ -3530,4 +3532,11 @@ export function replaceWithSymlink(target: string, dest: string): void {
     try { unlinkSync(tmp); } catch { /* already gone */ }
     throw err;
   }
+}
+
+// Only known startup lines are informational. Keep mixed or unknown chunks on stderr.
+export function isCodexStartupNotice(text: string): boolean {
+  return text.trim().split(/\r?\n/).every(line =>
+    /^(?:codex app-server \(WebSockets\)|listening on: ws:\/\/127\.0\.0\.1:\d+|(?:readyz|healthz): http:\/\/127\.0\.0\.1:\d+\/(?:readyz|healthz)|note: binds localhost only \(use SSH port-forwarding for remote access\))$/.test(line.trim())
+  );
 }

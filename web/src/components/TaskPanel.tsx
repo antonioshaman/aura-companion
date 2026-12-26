@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, type ComponentType, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, useCallback, useRef, type ComponentType, type ReactNode } from "react";
 import { useStore } from "../store.js";
 import { api, type UsageLimits, type GitHubPRInfo, type LinearIssue, type LinearComment } from "../api.js";
 import type { TaskItem, SdkSessionInfo } from "../types.js";
@@ -13,6 +13,7 @@ import { SectionErrorBoundary } from "./SectionErrorBoundary.js";
 import { UsageLimitsReasonNote } from "./UsageLimitsReasonNote.js";
 import { describeLimitsPending, describeUsageLimitsReason } from "../../server/auth-status/auth-catalog.js";
 
+const ProjectExplorer = lazy(() => import("./ProjectExplorer.js"));
 const EMPTY_TASKS: TaskItem[] = [];
 const COUNTDOWN_REFRESH_MS = 30_000;
 
@@ -1261,6 +1262,7 @@ export function TaskPanel({ sessionId }: { sessionId: string }) {
   const configMode = useStore((s) => s.taskPanelConfigMode);
   const config = useStore((s) => s.taskPanelConfig);
 
+  const [files, setFiles] = useState(false);
   if (!taskPanelOpen) return null;
 
   const isCodex = (session?.backend_type || sdk?.backendType) === "codex";
@@ -1281,8 +1283,14 @@ export function TaskPanel({ sessionId }: { sessionId: string }) {
       {/* Header */}
       <div className="shrink-0 h-11 flex items-center justify-between px-4 bg-cc-card border-b border-cc-separator">
         <h2 className="text-sm font-semibold text-cc-fg tracking-tight">
-          {configMode ? "Panel Settings" : "Context"}
+          {configMode ? "Panel Settings" : files ? "Files" : "Context"}
         </h2>
+        {!configMode && (
+          <button type="button" onClick={() => setFiles(!files)}
+            className="ml-auto mr-2 min-h-11 px-3 text-[13px] text-cc-fg hover:bg-cc-hover focus-visible:outline-2 focus-visible:-outline-offset-2">
+            {files ? "Context" : "Files"}
+          </button>
+        )}
         <button
           onClick={() => {
             if (configMode) {
@@ -1308,6 +1316,12 @@ export function TaskPanel({ sessionId }: { sessionId: string }) {
 
       {configMode ? (
         <TaskPanelConfigView isCodex={isCodex} />
+      ) : files ? (
+        <SectionErrorBoundary label="Files">
+          <Suspense fallback={<p role="status" className="p-3 text-sm">Opening files…</p>}>
+            <ProjectExplorer key={sessionId} sessionId={sessionId} />
+          </Suspense>
+        </SectionErrorBoundary>
       ) : (
         <>
           <div data-testid="task-panel-content" className="min-h-0 flex-1 overflow-y-auto">

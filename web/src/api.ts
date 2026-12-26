@@ -1135,7 +1135,48 @@ export interface PortableHistoryInventory {
   skipped: number;
 }
 
+export interface IdeSnapshot {
+  editors: string[];
+  cwd: string;
+  status: string;
+}
+
 export const api = {
+  // Local requests deliberately skip API telemetry, including error payloads.
+  getLocalStatus: () => get<{enabled:boolean; reviewers?: ("claude" | "codex")[]}>("/local/status"),
+  async finishLocal(id: string, revision: string) {
+    await fetch(BASE + "/local/finish", {
+      method:"POST", headers:{...getAuthHeaders(),"Content-Type":"application/json"},
+      body:JSON.stringify({id,revision}), keepalive:true, redirect:"error", mode:"same-origin",
+    });
+  },
+  async localRequest(path: "inventory" | "history" | "run", signal: AbortSignal, body?: object) {
+    const response = await fetch(`${BASE}/local/${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { ...getAuthHeaders(), ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body && JSON.stringify(body), signal, cache: "no-store", redirect: "error", mode: "same-origin",
+    });
+    if (!response.ok) {
+      handle401(response.status);
+      const data = await response.json().catch(() => null);
+      throw new Error(typeof data?.error === "string" ? data.error : `Local AI unavailable (HTTP ${response.status})`);
+    }
+    return response;
+  },
+  editorStatus: (id: string, enabled?: boolean) =>
+    post<IdeSnapshot>(`/sessions/${encodeURIComponent(id)}/ide`, { enabled }),
+  async explorer(sessionId: string, op: "list" | "search" | "file" | "zip", path: string, query: string, signal: AbortSignal) {
+    const params = new URLSearchParams({ op, path, query });
+    const res = await fetch(`${BASE}/sessions/${encodeURIComponent(sessionId)}/explorer?${params}`, {
+      headers: getAuthHeaders(), signal, cache: "no-store",
+    });
+    if (!res.ok) {
+      handle401(res.status);
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.error || `Files unavailable (HTTP ${res.status})`);
+    }
+    return res;
+  },
   listPortableHistory: () => get<PortableHistoryInventory>("/portable-history"),
   exportPortableHistory: (sessionIds: string[]) => post<PortableArchive>("/portable-history/export", { sessionIds }),
   importPortableHistory: (archive: unknown) => post<{ id: string; duplicate: boolean }>("/portable-history/import", archive as object),

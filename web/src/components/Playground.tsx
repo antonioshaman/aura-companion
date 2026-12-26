@@ -1,3 +1,5 @@
+import { CouncilCommands, DownloadProgress, LocalAI, TestWarning } from "./LocalAI.js";
+import { IdePanel } from "./IdePanel.js";
 import { SessionActivity } from "./TopBar.js";
 import { ChatAccessibilityDemo } from "./ChatAccessibilityDemo.js";
 import { useState, useEffect, useMemo } from "react";
@@ -1124,7 +1126,7 @@ export function Playground() {
           <div data-testid="activity-states" className="space-y-2 max-w-3xl">
             <SessionActivity state="Running" tone="busy" tool="Read" model="claude-sonnet-4-5"
               group={{ pairing: "claude+codex", status: "active", review: "reviewing" }} reviewer="Codex" />
-            <SessionActivity state="Restarting" tone="warning" model="gpt-5.2-codex" />
+            <SessionActivity state="Restarting" backend="codex" tone="warning" model="gpt-5.2-codex" />
             <SessionActivity state="CLI failed" tone="error" model="claude-sonnet-4-5" />
           </div>
         </Section>
@@ -2332,6 +2334,22 @@ export function Playground() {
           description="Message input bar with mode toggle, image upload, saved prompts (@), and send/stop buttons"
         >
           <div className="max-w-3xl">
+            <Card label="Local AI · resumed download">
+              <DownloadProgress progress={{type:"progress", status:"Pulling", completed:2.86e9, total:5.2e9}} rate="180 KB/s · ~3h 37m left in layer" />
+            </Card>
+            <Card label="Local AI · Council workflow">
+              <CouncilCommands />
+            </Card>
+            <Card label="Local AI · review a test">
+              <code>bun test</code>
+              <TestWarning />
+            </Card>
+            <Card label="Local AI · offline workspace">
+              <LocalAI cwd="/project" demo />
+            </Card>
+            <Card label="IDE · Claude Code">
+              <IdePanel sessionId="demo" connected demo onClose={() => {}} />
+            </Card>
             <Card label="Codex — truthful mode labels">
               <p className="text-xs text-cc-muted">Auto / Plan: automatic approvals and full file access. Plan changes collaboration, not the sandbox.</p>
             </Card>

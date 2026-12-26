@@ -32,6 +32,8 @@ Toggle **Council Mode** on the New Session dialog and pick a pairing — `claude
 
 ## Quick Start
 
+For offline inference without cloud credentials, follow the [Local AI setup guide](docs/architecture/local-ai.md). The steps below cover the Claude Code and Codex setup.
+
 The same four steps on Ubuntu/Debian, macOS and Windows (Windows runs it inside WSL2 — step 0).
 
 **0. Windows only — get Ubuntu via WSL2.** In PowerShell *as Administrator*: `wsl --install -d Ubuntu`, restart if asked, open **Ubuntu** from the Start menu and do every step below in that window.

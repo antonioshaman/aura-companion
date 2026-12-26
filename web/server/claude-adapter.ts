@@ -596,6 +596,7 @@ export class ClaudeAdapter implements IBackendAdapter {
    * transport is by definition a fresh turn regardless of its kind.
    */
   attachTransport(transport: CliTransport): void {
+    this.mcpRevision++;
     this.transport = transport;
     // Council Review 2026-05-13 Subprocess #5: reset turn-state on every
     // attach. A fresh socket is by definition a fresh turn — closes the
@@ -765,9 +766,12 @@ export class ClaudeAdapter implements IBackendAdapter {
    */
   handleRawMessage(data: string): void {
     // Record raw incoming CLI message before any parsing
-    this.recorder?.record(
-      this.sessionId, "in", data, "cli", "claude", "",
-    );
+    // Keep unrelated frames in multi-line recorder batches while excluding
+    // credentials echoed by native IDE status replies.
+    const recorded = this.recorder && data.includes('"authToken"')
+      ? data.split("\n").filter(line => !line.includes('"authToken"')).join("\n")
+      : data;
+    if (recorded) this.recorder?.record(this.sessionId, "in", recorded, "cli", "claude", "");
 
     const lines = parseNDJSON(data);
     if (lines.length > 0) {
@@ -1058,6 +1062,56 @@ export class ClaudeAdapter implements IBackendAdapter {
     return true;
   }
 
+  private editorBusy = false;
+  private mcpRevision = 0;
+
+  // No transport backlog for session-specific status probes or delayed toggles.
+  private editorRequest(request: Record<string, unknown>): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      const id = randomUUID();
+      const finish = (value?: unknown) => {
+        clearTimeout(timer);
+        this.pendingControlRequests.delete(id);
+        if (!value) reject(new Error("IDE control failed"));
+        else resolve(value);
+      };
+      const timer = setTimeout(finish, 4500);
+      this.pendingControlRequests.set(id, { subtype: "editor", resolve: finish });
+      try {
+        this.transport!.send(JSON.stringify({ type: "control_request", request_id: id, request }) + "\n");
+      } catch { finish(); }
+    });
+  }
+
+  // Recent Claude releases reject IDE transports in mcp_set_servers. Only
+  // toggle an existing native entry, never replace the dynamic server set.
+  async editorStatus(enabled?: boolean) {
+    if (!this.transport || this.editorBusy) throw new Error("IDE unavailable");
+    this.editorBusy = true;
+    const transport = this.transport;
+    const revision = this.mcpRevision;
+    const check = () => {
+      if (transport !== this.transport || revision !== this.mcpRevision) throw new Error("Session changed");
+    };
+    const inspect = async () => {
+      const reply = await this.editorRequest({ subtype: "mcp_status" }) as { mcpServers: McpServerDetail[] };
+      check();
+      if (!Array.isArray(reply.mcpServers)) throw new Error("Missing MCP status");
+      const ide = reply.mcpServers.find(s => s.name === "ide" &&
+        ["ws-ide", "sse-ide"].includes(s.config?.type));
+      return ide && ["connected", "connecting", "failed", "disabled"].includes(ide.status)
+        ? ide.status : "unavailable";
+    };
+    try {
+      const current = await inspect();
+      if (enabled === undefined || current === "unavailable") return current;
+      check();
+      await this.editorRequest({ subtype: "mcp_toggle", serverName: "ide", enabled });
+      check();
+      return await inspect();
+    } finally { this.editorBusy = false; }
+  }
+
   private handleOutgoingMcpGetStatus(): boolean {
     this.sendControlRequest(
       { subtype: "mcp_status" },
@@ -1065,7 +1119,8 @@ export class ClaudeAdapter implements IBackendAdapter {
         subtype: "mcp_status",
         resolve: (response) => {
           const servers = (response as { mcpServers?: McpServerDetail[] }).mcpServers ?? [];
-          this.browserMessageCb?.({ type: "mcp_status", servers });
+          this.browserMessageCb?.({ type: "mcp_status", servers: servers.map(server =>
+            server.name === "ide" && ["ws-ide", "sse-ide"].includes(server.config?.type) ? { name: "ide", status: server.status, scope: server.scope, config: { type: "ide" } } : server) });
         },
       },
     );
@@ -1087,6 +1142,7 @@ export class ClaudeAdapter implements IBackendAdapter {
   }
 
   private handleOutgoingMcpSetServers(servers: Record<string, unknown>): boolean {
+    this.mcpRevision++;
     this.sendControlRequest({ subtype: "mcp_set_servers", servers });
     // Refresh MCP status after a delay to pick up the new server config
     setTimeout(() => this.handleOutgoingMcpGetStatus(), 2000);
@@ -1784,6 +1840,7 @@ export class ClaudeAdapter implements IBackendAdapter {
     if (!pending) return;
     this.pendingControlRequests.delete(reqId);
     if (msg.response.subtype === "error") {
+      if (pending.subtype === "editor") return pending.resolve(null);
       console.warn(
         `[claude-adapter] Control request ${pending.subtype} failed: ${msg.response.error}`,
       );

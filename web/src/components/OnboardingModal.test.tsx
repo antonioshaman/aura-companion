@@ -24,6 +24,7 @@ import { axe } from "vitest-axe";
 const mocks = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   getSettings: vi.fn(),
+  getLocalStatus: vi.fn(),
   llmAuthStatus: vi.fn(),
   llmAuthRecheck: vi.fn(),
   llmLoginStart: vi.fn(),
@@ -44,6 +45,8 @@ const NOBODY = statusSnapshot({ state: "not_signed_in" }, { state: "not_signed_i
 
 beforeEach(() => {
   for (const m of Object.values(mocks)) m.mockReset();
+  localStorage.clear();
+  mocks.getLocalStatus.mockResolvedValue({enabled:false});
   mocks.updateSettings.mockResolvedValue({});
   mocks.getSettings.mockResolvedValue({});
   mocks.llmAuthStatus.mockResolvedValue({ status: NOBODY });
@@ -136,6 +139,7 @@ describe("OnboardingModal", () => {
     await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledWith({ openaiApiKey: "sk-test-key" }));
     await waitFor(() => expect(screen.getByText("Get Started")).toBeInTheDocument());
     expect(screen.getByText("Codex is ready.")).toBeInTheDocument();
+    expect(localStorage.getItem("cc-backend")).toBe("codex");
   });
 
   it("navigates back from Codex to Claude step", async () => {
@@ -353,4 +357,39 @@ describe("OnboardingModal", () => {
     await waitFor(() => expect(screen.getByText("Setup Skipped")).toBeInTheDocument());
     expect(await axe(document.body)).toHaveNoViolations();
   });
+});
+
+// A local installation needs no provider credential and can leave the wizard immediately.
+it("offers accessible local onboarding without starting a cloud login", async () => {
+  mocks.getLocalStatus.mockResolvedValue({enabled:true});
+  const done = vi.fn();
+  render(<OnboardingModal onComplete={done}/>);
+  const local = await screen.findByRole("button",{name:/Local · Free/});
+  expect(await axe(document.body)).toHaveNoViolations();
+  fireEvent.click(local);
+  await waitFor(() => expect(done).toHaveBeenCalled());
+  expect(localStorage.getItem("cc-home-local")).toBe("true");
+  expect(mocks.llmLoginStart).not.toHaveBeenCalled();
+});
+
+// Continuing through an already connected second provider must not override explicit selection.
+it("keeps the selected Claude provider when both CLIs are signed in", async () => {
+  mocks.llmAuthStatus.mockResolvedValue({status:statusSnapshot({state:"working"},{state:"working"})});
+  render(<OnboardingModal onComplete={vi.fn()}/>);
+  await openStep("Claude Code");
+  fireEvent.click(screen.getByText("Continue"));
+  await screen.findByText("You're all set!");
+  expect(localStorage.getItem("cc-backend")).toBe("claude");
+});
+
+// An explicit token choice must also win over a pre-existing Codex login.
+it("keeps a manually configured Claude account if Codex is already working", async () => {
+  mocks.llmAuthStatus.mockResolvedValue({status:statusSnapshot({state:"not_signed_in"},{state:"working"})});
+  render(<OnboardingModal onComplete={vi.fn()}/>);
+  await openStep("Claude Code");
+  fireEvent.click(screen.getByText(/Advanced: paste an OAuth token/));
+  fireEvent.change(screen.getByLabelText("Claude OAuth token"),{target:{value:"test-oauth-token"}});
+  fireEvent.click(screen.getByText("Save token"));
+  await screen.findByText("You're all set!");
+  expect(localStorage.getItem("cc-backend")).toBe("claude");
 });

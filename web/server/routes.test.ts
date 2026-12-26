@@ -5353,6 +5353,13 @@ describe("localhost bypass ignores proxied requests (SEC-S1)", () => {
     try {
       const proxied = await app.request("/api/sessions", { headers: { "X-Forwarded-For": "203.0.113.7" } }, loopbackEnv);
       expect(proxied.status).toBe(401);
+      // The new session data routes must also require auth through a proxy.
+      for (const [route, method] of [["explorer?op=file&path=README.md", "GET"], ["ide", "POST"]]) {
+        const response = await app.request("/api/sessions/s1/" + route, {
+          method, headers: { "X-Forwarded-For": "203.0.113.7", "Content-Type": "application/json" },
+        }, loopbackEnv);
+        expect(response.status).toBe(401);
+      }
       const tailscale = await app.request("/api/sessions", { headers: { "Tailscale-User-Login": "x@example.com" } }, loopbackEnv);
       expect(tailscale.status).toBe(401);
       const forwarded = await app.request("/api/sessions", { headers: { Forwarded: "for=203.0.113.7" } }, loopbackEnv);
@@ -7107,5 +7114,29 @@ describe("Radar production authorization", () => {
       expect((await radarApp.request("/api/radar/run", { method: "POST", headers: { Origin: "https://evil.example", Host: "localhost:3456" } }, { requestIP: () => ({ address: "127.0.0.1" }) })).status).toBe(403);
       expect(read).not.toHaveBeenCalled();
     } finally { vi.mocked(verifyToken).mockReturnValue(true); runner.dispose(); }
+  });
+});
+
+describe("session IDE routes", () => {
+  const request = (body: object) => app.request("/api/sessions/s1/ide", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+
+  // Codex can open the session worktree, but never send Claude control requests.
+  it("uses only the host session path for Remote SSH", async () => {
+    launcher.getSession.mockReturnValue({ backendType: "codex", cwd: "/host/worktree" });
+    const res = await request({ cwd: "/other" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ cwd: "/host/worktree", status: "unsupported", editors: [] });
+    expect((await request({ enabled: true })).status).toBe(409);
+  });
+
+  // Avoid exposing a host path to an isolated or missing session.
+  it("fails closed for missing sessions, observers and containers", async () => {
+    expect((await request({})).status).toBe(404);
+    for (const extra of [{ sessionGroupRole: "observer" }, { containerId: "box" }]) {
+      launcher.getSession.mockReturnValue({ backendType: "codex", cwd: "/host/worktree", ...extra });
+      expect((await request({})).status).toBe(409);
+    }
   });
 });

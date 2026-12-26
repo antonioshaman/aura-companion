@@ -2308,3 +2308,51 @@ describe("llmLogin* (sign-in REST)", () => {
     expect(localStorage.getItem("companion_auth_token")).toBe("stale");
   });
 });
+
+// Private payloads should not reach analytics even if an intermediary returns HTML.
+describe("local workspace transport", () => {
+  it("reports local errors without logging the prompt or forwarding redirects", async () => {
+    const signal = new AbortController().signal;
+    mockFetch.mockResolvedValueOnce(mockResponse({ error: "Project unavailable" }, 403))
+      .mockResolvedValueOnce(new Response("offline", { status: 503 }));
+    await expect(api.localRequest("run", signal, { text: "private" })).rejects.toThrow("Project unavailable");
+    expect(mockFetch).toHaveBeenCalledWith("/api/local/run", expect.objectContaining({
+      signal, mode: "same-origin", redirect: "error", cache: "no-store", method: "POST",
+    }));
+    await expect(api.localRequest("history", signal)).rejects.toThrow("Local AI unavailable (HTTP 503)");
+    expect(captureExceptionMock).not.toHaveBeenCalled();
+    expect(captureEventMock).not.toHaveBeenCalled();
+  });
+
+  // Keep the checkpoint request alive during navigation without including history.
+  it("finishes only the viewed revision", async () => {
+    mockFetch.mockResolvedValueOnce(new Response(null, {status:204}));
+    await api.finishLocal("chat", "revision");
+    expect(mockFetch).toHaveBeenCalledWith("/api/local/finish", expect.objectContaining({
+      method: "POST", keepalive: true, mode: "same-origin", redirect: "error",
+      body: JSON.stringify({id:"chat", revision:"revision"}),
+    }));
+  });
+
+  // The session id and file query can contain reserved URL characters.
+  it("encodes explorer paths and handles both JSON and non-JSON failures", async () => {
+    const signal = new AbortController().signal;
+    mockFetch.mockResolvedValueOnce(mockResponse({ error: "File unavailable" }, 403))
+      .mockResolvedValueOnce(new Response("busy", { status: 502 }));
+    await expect(api.explorer("a/b", "search", "x#y", "a&b", signal)).rejects.toThrow("File unavailable");
+    expect(mockFetch).toHaveBeenCalledWith("/api/sessions/a%2Fb/explorer?op=search&path=x%23y&query=a%26b",
+      expect.objectContaining({signal, cache:"no-store"}));
+    await expect(api.explorer("s","list","","",signal)).rejects.toThrow("Files unavailable (HTTP 502)");
+  });
+
+  // Read-only probes must leave enabled unspecified. An explicit false turns IDE off.
+  it("distinguishes an IDE status probe from disabling it", async () => {
+    const data = { editors: [], cwd: "/demo", status: "unsupported" };
+    mockFetch.mockResolvedValueOnce(mockResponse(data)).mockResolvedValueOnce(mockResponse(data));
+    expect(await api.editorStatus("a/b")).toEqual(data);
+    expect(mockFetch.mock.calls[0][0]).toBe("/api/sessions/a%2Fb/ide");
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({});
+    await api.editorStatus("a/b",false);
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({enabled:false});
+  });
+});

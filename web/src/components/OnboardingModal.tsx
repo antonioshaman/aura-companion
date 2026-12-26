@@ -1,3 +1,4 @@
+import { chooseProvider } from "../home-provider.js";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api.js";
@@ -27,6 +28,12 @@ function prefersReducedMotion(): boolean {
 }
 
 export function OnboardingModal({ onComplete }: OnboardingModalProps) {
+  const [localEnabled,setLocalEnabled] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.getLocalStatus?.()?.then(status => { if (live) setLocalEnabled(status.enabled); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const [step, setStep] = useState<Step>("welcome");
   const [claudeToken, setClaudeToken] = useState("");
   const [openaiKey, setOpenaiKey] = useState("");
@@ -147,14 +154,16 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
     setError("");
     try {
       await api.updateSettings({ claudeCodeOAuthToken: claudeToken.trim() });
+      chooseProvider("claude");
       setSavedOverride((o) => ({ ...o, claude: true }));
-      setStep("codex");
+      if (statuses.codex?.state === "working" || savedOverride.codex) await finishOnboarding();
+      else setStep("codex");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to save token");
     } finally {
       setSaving(false);
     }
-  }, [claudeToken]);
+  }, [claudeToken, statuses.codex, savedOverride.codex, finishOnboarding]);
 
   const handleSaveCodexApiKey = useCallback(async () => {
     if (!openaiKey.trim()) return;
@@ -162,6 +171,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
     setError("");
     try {
       await api.updateSettings({ openaiApiKey: openaiKey.trim() });
+      chooseProvider("codex");
       setSavedOverride((o) => ({ ...o, codex: true }));
       await finishOnboarding();
     } catch (e) {
@@ -172,6 +182,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   }, [openaiKey, finishOnboarding]);
 
   const handleSignedIn = useCallback((provider: ProviderId, s: ProviderAuthStatus | null) => {
+    chooseProvider(provider);
     if (s) setStatuses((prev) => ({ ...prev, [provider]: s }));
     else void loadStatus();
   }, [loadStatus]);
@@ -254,6 +265,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               claudeReady={ready("claude")}
               codexReady={ready("codex")}
               statusLoaded={statusLoaded}
+              onLocal={localEnabled ? () => { chooseProvider("local"); void handleSkipAll(); } : undefined}
               onSetupClaude={() => goToStep("claude")}
               onSetupCodex={() => goToStep("codex")}
             />
@@ -268,7 +280,11 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               onSaveAdvanced={handleSaveClaude}
               onSignedIn={(s) => handleSignedIn("claude", s)}
               onRecheck={() => void recheck()}
-              onContinue={() => goToStep("codex")}
+              onContinue={() => {
+                chooseProvider("claude");
+                if (ready("codex")) void finishOnboarding();
+                else goToStep("codex");
+              }}
               onSkip={() => goToStep("codex")}
               saving={saving}
               error={error}
@@ -284,7 +300,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               onSaveAdvanced={handleSaveCodexApiKey}
               onSignedIn={(s) => handleSignedIn("codex", s)}
               onRecheck={() => void recheck()}
-              onContinue={() => void finishOnboarding()}
+              onContinue={() => { chooseProvider("codex"); void finishOnboarding(); }}
               onSkip={() => void finishOnboarding()}
               onBack={() => goToStep("claude")}
               saving={saving}
@@ -328,6 +344,7 @@ function ReadyBadge({ ready, loaded }: { ready: boolean; loaded: boolean }) {
 }
 
 function WelcomeStep({
+  onLocal,
   claudeReady,
   codexReady,
   statusLoaded,
@@ -337,6 +354,7 @@ function WelcomeStep({
   claudeReady: boolean;
   codexReady: boolean;
   statusLoaded: boolean;
+  onLocal?: () => void;
   onSetupClaude: () => void;
   onSetupCodex: () => void;
 }) {
@@ -351,10 +369,15 @@ function WelcomeStep({
           Welcome to Aura Companion
         </h2>
         <p className="text-sm text-cc-muted mt-1.5 leading-relaxed">
-          Sign in to at least one coding agent — Claude Code or Codex. Everything happens here in the browser; no terminal needed.
+          {onLocal ? "Chat on this computer or connect a coding agent." : "Sign in to at least one coding agent — Claude Code or Codex. Everything happens here in the browser; no terminal needed."}
         </p>
       </div>
 
+      {onLocal && <button type="button" onClick={onLocal}
+        className="btn-primary-aa w-full mb-3 rounded-xl p-4 text-left text-white focus-visible:outline-2 focus-visible:outline-cc-focus">
+        <span className="block font-medium">Local · Free</span>
+        <span className="text-sm">Recommended · Ollama · No cloud sign-in</span>
+      </button>}
       {/* Provider cards */}
       <div className="space-y-2.5">
         <button

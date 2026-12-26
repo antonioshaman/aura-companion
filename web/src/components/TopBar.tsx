@@ -14,6 +14,7 @@ interface SessionActivityProps {
   state: string;
   tone?: "normal" | "busy" | "error" | "warning";
   tool?: string;
+  backend?: SdkSessionInfo["backendType"];
   model?: string;
   plan?: boolean;
   group?: { pairing: string; status: string; review?: string };
@@ -24,7 +25,7 @@ interface SessionActivityProps {
 // A fixed-height, scrollable line keeps the transcript stationary as the
 // agent changes tools. Only state changes enter the live region.
 export function SessionActivity({
-  state, tone = "normal", tool, model, plan, group, reviewer, exposure,
+  state, tone = "normal", tool, backend, model, plan, group, reviewer, exposure,
 }: SessionActivityProps) {
   const marker = {
     normal: "bg-cc-success",
@@ -46,6 +47,7 @@ export function SessionActivity({
       <ToolkitStatusPill exposure={exposure} />
       {tool && <span className="border-l border-cc-border pl-3">Tool · {tool}</span>}
       {plan && <span>Plan mode</span>}
+      {(backend === "codex" || backend === "claude") && <span>{backend === "codex" ? "Codex CLI" : "Claude Code CLI"}</span>}
       {model && <span className="max-w-[60vw] truncate border-l border-cc-border pl-3" title={model}><span className="sr-only">Model </span>{model}</span>}
       {group && (
         <>
@@ -253,6 +255,7 @@ export function TopBar() {
         <SessionActivity
           key={currentSessionId}
           {...activity()}
+          backend={sdkSession?.backendType}
           model={currentSession?.model || sdkSession?.model}
           plan={currentSession?.permissionMode === "plan"}
           exposure={sdkSession?.skillExposure}

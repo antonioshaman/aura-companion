@@ -1,3 +1,5 @@
+import { providerChanged } from "../home-provider.js";
+import { Workspace } from "./LocalAI.js";
 import { ImprovementRadar } from "./ImprovementRadar.js";
 import { HOME_DRAFT, useDraftField, useDraftStore } from "../store/drafts.js";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -108,6 +110,11 @@ export function HomePage() {
   const [backend, setBackend] = useState<BackendType>(() =>
     (localStorage.getItem("cc-backend") as BackendType) || "claude",
   );
+  const [localReviewers,setLocalReviewers] = useState<("codex"|"claude")[]>();
+  const [localPair,setLocalPair] = useState<"codex"|"claude">();
+  const [localOpen, setLocalOpen] = useState(() => localStorage.getItem("cc-home-local") === "true");
+  const picker = useRef<HTMLDivElement>(null);
+  const localButton = useRef<HTMLButtonElement>(null);
   const [backends, setBackends] = useState<BackendInfo[]>([]);
   // Seed from the SAME precedence switchBackend uses (saved preference >
   // safe dynamic default > static default). Previously the first render used
@@ -326,10 +333,18 @@ export function HomePage() {
     localStorage.removeItem("cc-council-enabled");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // When backend changes, reset model and mode to defaults
+  // Remember each backend while the home composer is mounted. Never infer
+  // a compatible model from another provider or persist permission grants.
+  const choices = useRef(new Map<BackendType, {model:string; mode:typeof mode; touched:boolean}>());
+  const currentChoice = useRef({backend,model,mode,touched:modelTouchedRef.current});
+  currentChoice.current = {backend,model,mode,touched:modelTouchedRef.current};
   function switchBackend(newBackend: BackendType) {
+    const previous = currentChoice.current;
+    choices.current.set(previous.backend, previous);
+    const remembered = choices.current.get(newBackend);
     setBackend(newBackend);
     localStorage.setItem("cc-backend", newBackend);
+    localStorage.setItem("cc-home-local", "false");
     // PLAN Task 10 + 9: pick the new-backend default from the dynamic
     // list when available (sliced by backend), static otherwise.
     //
@@ -341,8 +356,10 @@ export function HomePage() {
     const storeSnapshot = useStore.getState();
     const dynamicForNew = storeSnapshot.dynamicBackendModels[newBackend];
     const stickyForNew = newBackend === "claude" ? storeSnapshot.anthropicModel : null;
-    setModel(pickSessionDefaultModel(newBackend, dynamicForNew, stickyForNew));
-    setMode(getDefaultMode(newBackend));
+    const valid = remembered && (!dynamicForNew?.length || dynamicForNew.some(item => item.value === remembered.model));
+    modelTouchedRef.current = !!valid && remembered.touched;
+    setModel(valid ? remembered.model : pickSessionDefaultModel(newBackend, dynamicForNew, stickyForNew));
+    setMode(remembered?.mode ?? getDefaultMode(newBackend));
     if (newBackend !== "claude") {
       setShowBranchingControls(false);
       setResumeCandidates([]);
@@ -768,6 +785,11 @@ export function HomePage() {
         );
       }
 
+      if (backend === "codex" && modelTouchedRef.current &&
+          !dynamicModelsForBackend?.some(item => item.value === model)) {
+        throw new Error("The selected Codex model is no longer available. Choose another model to continue.");
+      }
+
       // Disconnect current session if any
       if (currentSessionId) {
         disconnectSession(currentSessionId);
@@ -1030,6 +1052,66 @@ export function HomePage() {
     }
   }, [gitRepoInfo]);
 
+  useEffect(() => {
+    let live = true;
+    const onChoice = () => {
+      const local = localStorage.getItem("cc-home-local") === "true";
+      setLocalOpen(local);
+      const choice = localStorage.getItem("cc-backend");
+      if (!local && (choice === "codex" || choice === "claude")) switchBackend(choice);
+      api.getBackends().then(items => { if (live) setBackends(items); }).catch(() => {});
+    };
+    window.addEventListener(providerChanged, onChoice);
+    api.getLocalStatus?.()?.then(status => {
+      if (live && status.enabled) setLocalReviewers(status.reviewers ?? []);
+      const saved = localStorage.getItem("cc-home-local");
+      if (live && status.enabled && (saved === "true" || (saved === null && !localStorage.getItem("cc-backend")))) {
+        setLocalOpen(true);
+      }
+    }).catch(() => {});
+    return () => { live = false; window.removeEventListener(providerChanged, onChoice); };
+  }, []);
+
+  // The rendered workspace determines selection. The last CLI is only a return preference.
+  const active = localOpen ? "local" : backend;
+  const providerPicker = (leaveLocal?: () => boolean) => (
+    <div role="group" aria-label="Provider" className="flex flex-wrap justify-center gap-1 rounded-xl bg-cc-hover/50 p-1">
+      {[...backends, { id: "local", name: "Local · Free", available: true }].map(item => {
+        const chosen = item.id === active;
+        return (
+          <button key={item.id} type="button" aria-label={item.name} aria-pressed={chosen}
+            ref={item.id === "local" ? localButton : undefined}
+            disabled={!item.available}
+            title={item.available ? item.name : `${item.name} CLI not found in PATH`}
+            className={`min-h-11 rounded-lg px-2 sm:px-4 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cc-focus disabled:opacity-50 ${chosen
+              ? "bg-cc-card text-cc-fg font-semibold shadow-sm ring-1 ring-cc-fg/30"
+              : "text-cc-muted hover:bg-cc-hover hover:text-cc-fg"}`}
+            onClick={() => {
+              if (chosen || (leaveLocal && !leaveLocal())) return;
+              if (item.id === "local") {
+                localStorage.setItem("cc-home-local", "true");
+                setLocalOpen(true);
+                requestAnimationFrame(() => localButton.current?.focus());
+              } else {
+                switchBackend(item.id as BackendType);
+                if (leaveLocal) requestAnimationFrame(() => picker.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus());
+              }
+            }}>
+            {chosen && <span aria-hidden="true" className="mr-1">✓</span>}{item.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  if (localOpen) return <Workspace inline cwd={cwd} initialReviewer={localPair}
+    providerPicker={backends.some(item => item.available) ? providerPicker : undefined}
+    dismiss={() => {
+      setLocalPair(undefined);
+      localStorage.setItem("cc-home-local", "false");
+      setLocalOpen(false);
+    }} />;
+
   const canSend = text.trim().length > 0 && !sending;
 
   return (
@@ -1043,6 +1125,14 @@ export function HomePage() {
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-cc-fg">
             Aura Companion
           </h1>
+        </div>
+
+        <div ref={picker} className="mb-4 flex flex-col items-center gap-2">
+          {providerPicker()}
+          {backends.filter(item => item.available && item.id === backend).map(item => (
+            <BackendAuthBadge key={item.id} backendName={item.name} authMethod={item.authMethod}
+              authState={item.authState} onFix={() => { window.location.hash = "#/settings"; }} />
+          ))}
         </div>
 
         {/* Hidden file input */}
@@ -1488,52 +1578,6 @@ export function HomePage() {
         {/* ── Below-card controls ── */}
         <div className="mt-3 sm:mt-4 space-y-2">
 
-          {/* Backend toggle */}
-          {backends.length > 1 && (
-            <div className="flex items-center justify-center">
-              <div className="flex items-center bg-cc-hover/50 rounded-lg p-0.5">
-                {backends.map((b) => (
-                  <button
-                    key={b.id}
-                    onClick={() => b.available && switchBackend(b.id as BackendType)}
-                    disabled={!b.available}
-                    title={b.available ? b.name : `${b.name} CLI not found in PATH`}
-                    className={`flex items-center gap-1 px-3 py-1.5 text-xs rounded-md transition-colors ${
-                      !b.available
-                        ? "text-cc-muted/40 cursor-not-allowed"
-                        : backend === b.id
-                          ? "bg-cc-card text-cc-fg font-medium shadow-sm cursor-pointer"
-                          : "text-cc-muted hover:text-cc-fg cursor-pointer"
-                    }`}
-                  >
-                    {b.name}
-                    {!b.available && (
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-3 h-3 text-cc-error/60">
-                        <circle cx="8" cy="8" r="6" />
-                        <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
-                      </svg>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Sign-in status for the selected backend — reassures when
-              authorized, and routes to Settings → Providers when the CLI
-              isn't usable (expired / not signed in). */}
-          {(() => {
-            const sel = backends.find((b) => b.id === backend);
-            if (!sel?.available) return null;
-            return (
-              <BackendAuthBadge
-                backendName={sel.name}
-                authState={sel.authState}
-                onFix={() => { window.location.hash = "#/settings"; }}
-              />
-            );
-          })()}
-
           {/* Council Mode toggle — subordinate to the create button.
               Starts from Settings → "Default session mode" (solo unless
               changed); ON reveals a provider-pairing dropdown via
@@ -1556,6 +1600,13 @@ export function HomePage() {
               <CouncilToggle
                 enabled={councilEnabled}
                 pairing={effectiveCouncilPairing}
+                localReviewers={localReviewers}
+                onLocalPairing={reviewer => {
+                  setCouncilEnabled(false);
+                  setLocalPair(reviewer);
+                  localStorage.setItem("cc-home-local","true");
+                  setLocalOpen(true);
+                }}
                 onEnabledChange={(v) => {
                   councilTouchedRef.current = true;
                   setCouncilEnabled(v);

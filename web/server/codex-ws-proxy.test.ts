@@ -41,3 +41,24 @@ it("opens one replacement socket when a Codex connection emits error and close",
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+
+// A loopback startup race should be quiet, but a sustained outage must still fail.
+it("reports the final startup timeout without per-attempt refusals", async () => {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("No port");
+  server.close();
+  await once(server, "close");
+  const child = spawn("node", [
+    fileURLToPath(new URL("./codex-ws-proxy.cjs", import.meta.url)),
+    `ws://127.0.0.1:${address.port}`, "220",
+  ]);
+  let errors = "";
+  child.stderr.on("data", chunk => { errors += chunk; });
+  const [code] = await once(child, "close");
+  expect(code).toBe(1);
+  expect(errors).toContain("Failed to connect within 220ms");
+  expect(errors).not.toContain("ECONNREFUSED");
+});

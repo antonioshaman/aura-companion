@@ -145,6 +145,15 @@ beforeEach(() => {
 });
 
 describe("TaskPanel", () => {
+  // Files is opt-in and does not replace the default context surface.
+  it("switches between Files and Context without closing the panel", () => {
+    render(<TaskPanel sessionId="s1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Files" }));
+    expect(screen.queryByTestId("task-panel-content")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Context" }));
+    expect(screen.getByTestId("task-panel-content")).toBeInTheDocument();
+  });
+
   it("renders nothing when closed", () => {
     resetStore({ taskPanelOpen: false });
     const { container } = render(<TaskPanel sessionId="s1" />);

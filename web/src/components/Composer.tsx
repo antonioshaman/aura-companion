@@ -1,3 +1,4 @@
+import { IdePanel } from "./IdePanel.js";
 import { permissionModeLabel } from "../utils/permission-mode-label.js";
 import { useDraftField } from "../store/drafts.js";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -20,7 +21,7 @@ const emptyStringArray: string[] = [];
 
 interface CommandItem {
   name: string;
-  type: "command" | "skill";
+  type: "command" | "skill" | "local";
 }
 
 /**
@@ -116,6 +117,9 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
     enabled: !slashMenuOpen,
   });
 
+  const [ideSession, setIdeSession] = useState<string>();
+  useEffect(() => setIdeSession(undefined), [sessionId]);
+
   // Build command list from session data
   const allCommands = useMemo<CommandItem[]>(() => {
     const cmds: CommandItem[] = [];
@@ -129,7 +133,9 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
         cmds.push({ name: skill, type: "skill" });
       }
     }
-    return cmds;
+    const items = cmds.filter(item => item.name !== "ide");
+    items.push({ name: "ide", type: "local" });
+    return items;
   }, [sessionData?.slash_commands, sessionData?.skills]);
 
   // Filter commands based on what the user typed after /
@@ -140,6 +146,7 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
     if (!match) return [];
     const query = match[1].toLowerCase();
     if (query === "") return allCommands;
+    if (query === "ide") return allCommands.filter(cmd => cmd.type === "local");
     return allCommands.filter((cmd) => cmd.name.toLowerCase().includes(query));
   }, [text, slashMenuOpen, allCommands]);
 
@@ -179,10 +186,13 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
   }, [text]);
 
   const selectCommand = useCallback((cmd: CommandItem) => {
-    setText(`/${cmd.name} `);
+    if (cmd.name === "ide") {
+      setIdeSession(sessionId);
+      setText("");
+    } else setText(`/${cmd.name} `);
     setSlashMenuOpen(false);
     textareaRef.current?.focus();
-  }, []);
+  }, [sessionId, setText]);
 
   const selectPrompt = useCallback((prompt: SavedPrompt) => {
     const result = mention.selectPrompt(prompt);
@@ -200,6 +210,10 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
 
   function handleSend() {
     const msg = text.trim();
+    if (msg === "/ide") {
+      selectCommand({ name: "ide", type: "local" });
+      return;
+    }
     if (!msg || !isConnected) return;
     // PLAN T12 (Phase G) Friedman R4 - terminal-failure gate.
     // Banner owns the recovery affordance; Composer must never
@@ -448,6 +462,10 @@ export function Composer({ sessionId, onTextChange }: ComposerProps) {
   return (
     <div className="shrink-0 px-0 sm:px-6 pt-0 sm:pt-3 pb-5 sm:pb-4 bg-cc-input-bg sm:bg-transparent">
       <div className="@container max-w-3xl mx-auto">
+        {ideSession === sessionId && (
+          <IdePanel key={sessionId} sessionId={sessionId} connected={isConnected} codex={isCodex}
+            onClose={() => { setIdeSession(undefined); textareaRef.current?.focus(); }} />
+        )}
         {/* Image thumbnails */}
         {images.length > 0 && (
           <div className="flex items-center gap-2 mb-2 px-3 sm:px-0 flex-wrap">

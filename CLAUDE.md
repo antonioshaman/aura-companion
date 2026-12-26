@@ -61,6 +61,7 @@ Read the matching doc before changing that area:
 - [docs/architecture/portable-project-history.md](docs/architecture/portable-project-history.md) — inert project archives, Markdown/Obsidian copies, explicit Claude/Codex context drafts, limits and redaction.
 - [docs/architecture/recordings-and-eval-sidecar.md](docs/architecture/recordings-and-eval-sidecar.md) — raw protocol recordings (`~/.companion/recordings/`, JSONL, `origin` field) and the opt-in `COMPANION_EVAL_SIDECAR`.
 - [docs/architecture/council-mode.md](docs/architecture/council-mode.md) — `.council/` filesystem protocol, server + browser pipelines, reconnect grace.
+- [docs/architecture/local-ai.md](docs/architecture/local-ai.md) — opt-in Ollama, local history, test approvals and Council sharing.
 - [docs/architecture/production-deployment.md](docs/architecture/production-deployment.md) — systemd `KillMode=process`, `COMPANION_ALLOWED_ORIGIN`, the `browsers=0` diagnostic.
 - [docs/architecture/layer-flags.md](docs/architecture/layer-flags.md) — `COMPANION_LAYER_*` / per-session `layers` switches for knowledge, observer, council, auto-proceed (fail-closed, default = all available), plus the session defaults: solo sessions, auto-proceed off, KB on demand.
 - [docs/architecture/worktree-isolation.md](docs/architecture/worktree-isolation.md) — `isolation` auto/isolate/shared: dedicated git worktree when another live session uses the same tree; never deletes dirty worktrees.

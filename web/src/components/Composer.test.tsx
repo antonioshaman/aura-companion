@@ -1359,3 +1359,27 @@ it("retains reconnect typing without dispatching on Enter or Send", () => {
   expect(mockSendToSession).not.toHaveBeenCalled();
   expect(input.value).toBe("offline draft");
 });
+
+// A typed local command must not be sent to a model even if the command menu is dismissed.
+it("intercepts /ide and restores draft focus on close", async () => {
+  setupMockStore({ session: { backend_type: "codex" } });
+  const { container } = render(<Composer sessionId="s1" />);
+  const field = container.querySelector("textarea")!;
+  fireEvent.change(field, { target: { value: "/ide" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(await screen.findByText(/Native IDE controls/)).toBeTruthy();
+  expect(mockSendToSession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Close"));
+  expect(document.activeElement).toBe(field);
+});
+
+// A server command ending in "ide" must not steal Enter from the local action.
+it("prioritizes /ide over /guide", async () => {
+  setupMockStore({ session: { slash_commands: ["guide", "ide"] } });
+  const { container } = render(<Composer sessionId="s1" />);
+  const field = container.querySelector("textarea")!;
+  fireEvent.change(field, { target: { value: "/ide" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(await screen.findByRole("region", { name: "IDE connection" })).toBeTruthy();
+  expect(mockSendToSession).not.toHaveBeenCalled();
+});
