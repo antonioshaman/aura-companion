@@ -175,6 +175,9 @@ function connect() {
     if (closed || exiting) return;
     // ws emits close after a connection error. Let close own retry scheduling
     // so one failed socket cannot create two app-server subscriptions.
+    // app-server may bind its loopback socket after this bridge starts.
+    // The existing timeout still reports persistent failures.
+    if (!opened && err.code === "ECONNREFUSED" && /^ws:\/\/(127\.0\.0\.1|localhost|\[::1\]):/.test(url)) return;
     log(`WebSocket error: ${err.message}`);
   });
 }

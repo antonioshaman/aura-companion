@@ -230,13 +230,14 @@ describe("Session activity", () => {
 
   // Failure wins even when the last socket event said running and a restart is pending.
   it("drops stale tool labels until both transports recover", () => {
-    storeState.sdkSessions = [{ sessionId: "s1", model: "Codex" }];
+    storeState.sdkSessions = [{ sessionId: "s1", model: "Codex", backendType: "codex" }];
     storeState.cliFailures.set("s1", {});
     storeState.connectionStatus.set("s1", "disconnected");
     storeState.cliReconnecting.set("s1", true);
     storeState.sessionStatus.set("s1", "running");
     storeState.toolProgress.set("s1", new Map([["tool", { toolName: "Read" }]]));
     const { rerender } = render(<TopBar />);
+    expect(screen.getByText("Codex CLI")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("CLI failed");
     expect(screen.queryByText("Tool · Read")).toBeNull();
     storeState.cliFailures.clear();

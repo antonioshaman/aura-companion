@@ -22,7 +22,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useId } from "react"
 
 export type CouncilPairing = "claude+claude" | "claude+codex";
 
+type LocalReviewer = "codex" | "claude";
+type PickerValue = CouncilPairing | "local+codex" | "local+claude";
 export interface CouncilToggleProps {
+  localReviewers?: LocalReviewer[];
+  onLocalPairing?: (reviewer:LocalReviewer) => void;
   /** Whether Council Mode is currently on. Controlled. */
   enabled: boolean;
   /** Currently selected pairing label. Controlled; ignored when !enabled. */
@@ -44,7 +48,7 @@ export interface CouncilToggleProps {
 }
 
 interface PairingOption {
-  value: CouncilPairing;
+  value: PickerValue;
   label: string;
   subcopy?: string;
   experimental?: boolean;
@@ -169,10 +173,19 @@ export function CouncilToggle({
   pairing,
   onEnabledChange,
   onPairingChange,
+  localReviewers,
+  onLocalPairing,
   codexAvailable = true,
   codexObserverReviewAvailable = codexAvailable,
   codexUnavailableReason = "Codex CLI not detected — install or sign in.",
 }: CouncilToggleProps) {
+  // Local pairs open the dedicated Ollama workspace. Never pass them to
+  // the legacy CLI session-create path, which assumes a Claude orchestrator.
+  const options = useMemo<readonly PairingOption[]>(() => !localReviewers || !onLocalPairing ? PAIRING_OPTIONS : [
+    ...PAIRING_OPTIONS,
+    { value:"local+codex",label:"Local Qwen + Codex",subcopy:"Local answer · paid external review" },
+    { value:"local+claude",label:"Local Qwen + Claude",subcopy:"Local answer · paid external review" },
+  ],[localReviewers,onLocalPairing]);
   const instanceId = useId();
   const helpId = `${instanceId}-council-help`;
   const listboxId = `${instanceId}-pairings`;
@@ -181,13 +194,18 @@ export function CouncilToggle({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mixedPairingAvailable = codexAvailable && codexObserverReviewAvailable;
+  const availableFor = useCallback((value:PickerValue) => {
+    if (value === "local+codex") return !!localReviewers?.includes("codex");
+    if (value === "local+claude") return !!localReviewers?.includes("claude");
+    return value !== "claude+codex" || mixedPairingAvailable;
+  }, [mixedPairingAvailable, localReviewers]);
   // a11y council review #10 (P2#10): roving-focus index for APG
   // `listbox` keyboard model. The currently-focused option is the one
   // SR users hear; Arrow/Home/End move it; Enter/Space activates; Escape
   // closes. `aria-activedescendant` on the listbox points the SR at
   // this row.
   const [activeIndex, setActiveIndex] = useState<number>(() =>
-    Math.max(0, PAIRING_OPTIONS.findIndex((o) => o.value === pairing)),
+    Math.max(0, options.findIndex((o) => o.value === pairing)),
   );
 
   // Close dropdown on outside click.
@@ -207,24 +225,30 @@ export function CouncilToggle({
   // "from option 0".
   useEffect(() => {
     if (!open) return;
-    const i = PAIRING_OPTIONS.findIndex((o) => o.value === pairing);
+    const i = options.findIndex((o) => o.value === pairing);
     if (i >= 0) setActiveIndex(i);
   }, [open, pairing]);
 
   const selectedOption = useMemo(
-    () => PAIRING_OPTIONS.find((o) => o.value === pairing) ?? PAIRING_OPTIONS[0]!,
-    [pairing],
+    () => options.find((o) => o.value === pairing) ?? options[0]!,
+    [pairing, options],
   );
 
   const handleSelect = useCallback(
-    (next: CouncilPairing) => {
+    (next: PickerValue) => {
+      if (!availableFor(next)) return;
+      if (next === "local+codex" || next === "local+claude") {
+        setOpen(false);
+        onLocalPairing?.(next === "local+codex" ? "codex" : "claude");
+        return;
+      }
       onPairingChange(next);
       setOpen(false);
       // Return focus to the trigger so keyboard users land back at
       // their starting point.
       requestAnimationFrame(() => triggerRef.current?.focus());
     },
-    [onPairingChange],
+    [onPairingChange,onLocalPairing,availableFor],
   );
 
   /**
@@ -250,12 +274,12 @@ export function CouncilToggle({
     const step = (delta: number) => {
       // Advance through options, skipping any whose `available` flag is
       // false. Available is derived inline (only `claude+codex` is gateable today).
-      const total = PAIRING_OPTIONS.length;
+      const total = options.length;
       let idx = activeIndex;
       for (let i = 0; i < total; i++) {
         idx = (idx + delta + total) % total;
-        const candidate = PAIRING_OPTIONS[idx]!;
-        const candidateAvailable = candidate.value === "claude+codex" ? mixedPairingAvailable : true;
+        const candidate = options[idx]!;
+        const candidateAvailable = availableFor(candidate.value);
         if (candidateAvailable) {
           setActiveIndex(idx);
           return;
@@ -273,16 +297,18 @@ export function CouncilToggle({
       setActiveIndex(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      setActiveIndex(PAIRING_OPTIONS.length - 1);
+      for (let i = options.length - 1; i >= 0; i--) {
+        if (availableFor(options[i]!.value)) { setActiveIndex(i); break; }
+      }
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      const candidate = PAIRING_OPTIONS[activeIndex];
+      const candidate = options[activeIndex];
       if (!candidate) return;
-      const candidateAvailable = candidate.value === "claude+codex" ? mixedPairingAvailable : true;
+      const candidateAvailable = availableFor(candidate.value);
       if (!candidateAvailable) return;
       handleSelect(candidate.value);
     }
-  }, [open, activeIndex, mixedPairingAvailable, handleSelect]);
+  }, [open, activeIndex, availableFor, options, handleSelect]);
 
   return (
     <div
@@ -381,7 +407,7 @@ export function CouncilToggle({
             id={listboxId}
             role="listbox"
             aria-label="Select pairing"
-            aria-activedescendant={optionId(PAIRING_OPTIONS[activeIndex]?.value ?? "")}
+            aria-activedescendant={optionId(options[activeIndex]?.value ?? "")}
             onKeyDown={handleListboxKeyDown}
             tabIndex={-1}
             // Saarinen council review #14: dropdown radius snapped
@@ -392,8 +418,8 @@ export function CouncilToggle({
             // the trigger button. `mt-1` preserves the original 4px gap.
             className="absolute z-10 top-full left-0 right-0 mt-1 p-1 bg-cc-card border border-cc-border rounded-[10px] shadow-lg"
           >
-            {PAIRING_OPTIONS.map((opt, idx) => {
-              const available = opt.value === "claude+codex" ? mixedPairingAvailable : true;
+            {options.map((opt, idx) => {
+              const available = availableFor(opt.value);
               return (
                 <PairingDropdownItem
                   key={opt.value}
@@ -402,7 +428,7 @@ export function CouncilToggle({
                   selected={opt.value === pairing}
                   isActive={idx === activeIndex}
                   available={available}
-                  unavailableReason={opt.value === "claude+codex" && !available ? codexUnavailableReason : undefined}
+                  unavailableReason={available ? undefined : opt.value === "claude+codex" ? codexUnavailableReason : "Enable Council and install the reviewer CLI."}
                   onSelect={() => handleSelect(opt.value)}
                 />
               );

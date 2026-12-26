@@ -43,7 +43,11 @@ import type { TerminalManager } from "./terminal-manager.js";
 import * as sessionNames from "./session-names.js";
 import * as sessionLinearIssues from "./session-linear-issues.js";
 import { containerManager } from "./container-manager.js";
+import { ClaudeAdapter } from "./claude-adapter.js";
+import { discoverEditors } from "./ide.js";
 import { registerFsRoutes } from "./routes/fs-routes.js";
+import { registerExplorerRoutes } from "./routes/explorer-routes.js";
+import { registerLocalRoutes } from "./routes/local-routes.js";
 import { registerSkillRoutes } from "./routes/skills-routes.js";
 import { registerEnvRoutes } from "./routes/env-routes.js";
 import { registerCouncilEconomyRoutes } from "./routes/council-economy-routes.js";
@@ -2579,7 +2583,44 @@ export function createRoutes(
   });
 
   registerPortableHistoryRoutes(api, { sessionStore: portableSessionStore, launcher, bridge: wsBridge, orchestrator });
+  api.post("/sessions/:id/ide", async (c) => {
+    c.header("Cache-Control", "no-store");
+    if (!/^application\/json(?:;|$)/i.test(c.req.header("content-type") ?? "")) return c.json({ error: "JSON required" }, 415);
+    const id = c.req.param("id");
+    const session = launcher.getSession(id);
+    const adapter = wsBridge.getSession(id)?.backendAdapter;
+    if (!session) return c.json({ error: "Session not found" }, 404);
+    if (session.containerId || session.sessionGroupRole === "observer") {
+      return c.json({ error: "IDE requires a host workspace." }, 409);
+    }
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+      (body.enabled !== undefined && typeof body.enabled !== "boolean")) return c.json({ error: "Invalid request" }, 400);
+    const cwd = session.cwd;
+    if (session.backendType === "codex") {
+      if (body.enabled !== undefined) return c.json({ error: "Requires Claude Code" }, 409);
+      return c.json({ cwd, status: "unsupported", editors: [] });
+    }
+    if (!(adapter instanceof ClaudeAdapter) || !adapter.isConnected()) {
+      return c.json({ error: "IDE requires a live host Claude Code session." }, 409);
+    }
+    try {
+      const [status, editors] = await Promise.all([
+        body.enabled === undefined
+          ? adapter.editorStatus().catch(() => "unconfirmed")
+          : adapter.editorStatus(body.enabled),
+        discoverEditors(cwd),
+      ]);
+      if (wsBridge.getSession(id)?.backendAdapter !== adapter) throw new Error();
+      return c.json({ cwd, status, editors: [...new Set(editors.map(editor => editor.name))] });
+    } catch {
+      return c.json({ error: "Claude Code could not confirm IDE status. Refresh to retry." }, 409);
+    }
+  });
+
   registerFsRoutes(api);
+  registerExplorerRoutes(api, (id) => launcher.getSession(id));
+  registerLocalRoutes(api);
   registerAuthStatusRoutes(api, { statusCore: getServiceAuthStatusCore, doctor: getServiceDoctorRunner, signInFacts: serviceSignInFacts });
   // Sign-in from the UI / `aura-companion auth login` (phase 2b): own guard —
   // the Aura token is required even from localhost (D9), Origin + JSON-only.

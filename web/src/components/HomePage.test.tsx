@@ -12,6 +12,8 @@ const { mockApi, createSessionStreamMock, mockStoreState, mockStoreGetState } = 
     getHome: vi.fn(),
     listEnvs: vi.fn(),
     getBackends: vi.fn(),
+    getLocalStatus: vi.fn(),
+    localRequest: vi.fn(),
     getSettings: vi.fn(),
     discoverClaudeSessions: vi.fn(),
     listSessions: vi.fn(),
@@ -253,6 +255,46 @@ describe("HomePage", () => {
     await waitFor(() => {
       expect(screen.getByText("the-147-associer-un-ticket-linear")).toBeInTheDocument();
     });
+  });
+
+  // The home surface switches in place. Leaving restores the CLI choice and its focus target.
+  it("opens opted-in local chat inline and respects a later provider choice", async () => {
+    mockApi.getLocalStatus.mockResolvedValueOnce({enabled:true});
+    mockApi.localRequest.mockResolvedValueOnce(Response.json({available:false,models:[],host:"loopback"}))
+      .mockResolvedValueOnce(Response.json([]));
+    render(<HomePage />);
+    expect(await screen.findByTestId("local-workspace")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByPlaceholderText("Fix a bug, build a feature, refactor code...")).toBeNull();
+    expect(screen.getByRole("button", {name: "Local · Free"})).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(await screen.findByRole("button", { name: "Claude" }));
+    await waitFor(() => expect(screen.getByRole("button", {name: "Claude"})).toHaveFocus());
+    expect(screen.getByRole("button", {name: "Local · Free"})).toHaveAttribute("aria-pressed", "false");
+    expect(createSessionStreamMock).not.toHaveBeenCalled();
+  });
+
+  // Finishing onboarding must update an already mounted HomePage, including a stale Claude preference.
+  it("follows a Codex sign-in and shows only the selected provider state", async () => {
+    const { chooseProvider } = await import("../home-provider.js");
+    mockApi.getBackends.mockResolvedValue([
+      {id:"claude",name:"Claude",available:true,authState:"expired"},
+      {id:"codex",name:"Codex",available:true,authState:"authorized"},
+    ]);
+    render(<HomePage />);
+    await screen.findByText("Claude token expired");
+    act(() => chooseProvider("codex"));
+    expect(screen.getByRole("button",{name:"Codex"})).toHaveAttribute("aria-pressed","true");
+    expect(screen.queryByText("Claude token expired")).toBeNull();
+    expect(screen.getByRole("group", {name: "Provider"}).querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+    expect(screen.getByText(/Codex · Credentials detected · access unverified/)).toBeInTheDocument();
+  });
+
+  // Local setup stays reachable without a cloud CLI or provider account.
+  it("offers a local workspace even when no cloud backend is installed", async () => {
+    mockApi.getBackends.mockResolvedValue([]);
+    render(<HomePage />);
+    expect(await screen.findByRole("button", { name: "Local · Free" })).toBeEnabled();
+    expect(createSessionStreamMock).not.toHaveBeenCalled();
   });
 
   it("passes axe accessibility checks", async () => {
@@ -833,6 +875,22 @@ describe("HomePage", () => {
     fireEvent.keyDown(textarea, { key: "Enter", shiftKey: false });
     await waitFor(() => expect(createSessionStreamMock).toHaveBeenCalled());
     expect(createSessionStreamMock.mock.calls[0]![0].repoUrl).toBeUndefined();
+  });
+
+  // Switching away and back should restore the model without submitting the draft.
+  it("remembers a deliberate model choice across provider changes", async () => {
+    mockApi.getBackends.mockResolvedValue([
+      {id:"claude",name:"Claude",available:true}, {id:"codex",name:"Codex",available:true},
+    ]);
+    render(<HomePage />);
+    const editor = await screen.findByPlaceholderText("Fix a bug, build a feature, refactor code...");
+    fireEvent.change(editor,{target:{value:"unfinished"}});
+    fireEvent.click(screen.getByText(DEFAULT_MODEL_LABEL));
+    fireEvent.click(screen.getByText(SECOND_MODEL_LABEL));
+    fireEvent.click(await screen.findByRole("button",{name:"Codex"}));
+    fireEvent.click(screen.getByRole("button",{name:"Claude"}));
+    expect(screen.getByText(SECOND_MODEL_LABEL)).toBeInTheDocument();
+    expect(editor).toHaveValue("unfinished");
   });
 
   // ─── Backend toggle ─────────────────────────────────────────────────────────
@@ -2322,5 +2380,10 @@ it("keeps an explicitly selected Codex model when the refreshed catalog changes"
   const {rerender}=render(<HomePage/>);await screen.findByText("Model A");fireEvent.click(screen.getByText("Model A"));fireEvent.click(screen.getByRole("button",{name:"Model B"}));
   mockStoreState.dynamicBackendModels={codex:[{value:"model-new",label:"Model New",icon:""}]};rerender(<HomePage/>);
   expect(screen.getByTestId("new-session-model-picker")).toHaveTextContent("model-b");expect(screen.getByTestId("new-session-model-picker")).not.toHaveTextContent("Model New");
+  const textarea=screen.getByPlaceholderText("Fix a bug, build a feature, refactor code...");
+  fireEvent.change(textarea,{target:{value:"use model-b"}});
+  fireEvent.keyDown(textarea,{key:"Enter"});
+  await screen.findByText(/selected Codex model is no longer available/);
+  expect(createSessionStreamMock).not.toHaveBeenCalled();
  }finally{mockStoreState.dynamicBackendModels={};}
 });

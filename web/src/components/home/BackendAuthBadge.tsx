@@ -13,10 +13,12 @@ import type { BackendAuthState } from "../../api.js";
  */
 export function BackendAuthBadge({
   backendName,
+  authMethod,
   authState,
   onFix,
 }: {
   backendName: string;
+  authMethod?: import("../../api.js").BackendAuthMethod;
   authState?: BackendAuthState;
   onFix?: () => void;
 }) {
@@ -25,11 +27,11 @@ export function BackendAuthBadge({
   if (authState === "authorized") {
     return (
       <div className="flex items-center justify-center gap-1.5 text-[11px] text-cc-muted" role="status">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-3 h-3 text-emerald-500" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-3 h-3 text-cc-muted" aria-hidden="true">
           <circle cx="8" cy="8" r="6" />
-          <path d="M5.5 8.2l1.8 1.8 3.2-3.6" />
+          <path d="M8 7v5M8 4v1" />
         </svg>
-        <span>{backendName} signed in</span>
+        <span>{backendName} · {authMethod === "oauth" ? "OAuth" : authMethod === "env" ? "Environment" : authMethod === "api_key" ? "API key" : authMethod === "settings_token" ? "Settings token" : "Credentials"} detected · access unverified</span>
       </div>
     );
   }

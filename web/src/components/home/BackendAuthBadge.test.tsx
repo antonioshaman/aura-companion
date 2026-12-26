@@ -18,10 +18,10 @@ describe("BackendAuthBadge", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows a reassuring 'signed in' line when authorized, with no fix button", () => {
+  it("shows a credential hint without claiming verified access when authorized, with no fix button", () => {
     const onFix = vi.fn();
     render(<BackendAuthBadge backendName="Claude Code" authState="authorized" onFix={onFix} />);
-    expect(screen.getByText(/Claude Code signed in/i)).toBeInTheDocument();
+    expect(screen.getByText(/Claude Code · Credentials detected · access unverified/i)).toBeInTheDocument();
     // Authorized is terminal — no call-to-action.
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });

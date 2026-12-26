@@ -480,7 +480,7 @@ describe("CouncilToggle", () => {
     render(
       <CouncilToggle
         enabled={true}
-        pairing="claude+claude"
+        pairing="claude+codex"
         onEnabledChange={() => {}}
         onPairingChange={onPairingChange}
         codexAvailable={false}
@@ -488,16 +488,8 @@ describe("CouncilToggle", () => {
     );
     fireEvent.click(screen.getByTestId("pairing-trigger"));
     const listbox = screen.getByRole("listbox");
-    // ArrowDown is skipped (disabled), so activeIndex stays on claude+claude.
-    // We force-activate claude+codex by manually firing on its actual row.
-    // To prove the disabled-guard runs, dispatch ArrowDown-on-step-loop where
-    // forced index is 1; since the implementation walks the loop, we just
-    // verify no pairing change after Enter when only one row is enabled and
-    // the user attempts to step + Enter.
-    fireEvent.keyDown(listbox, { key: "End" });
-    fireEvent.keyDown(listbox, { key: "Enter" });
-    // End jumps to last row directly without disabled-check, so the Enter
-    // guard at line 245-246 is what rejects it.
+    // A selected pairing can become unavailable while the menu is closed.
+    fireEvent.keyDown(listbox, {key:"Enter"});
     expect(onPairingChange).not.toHaveBeenCalled();
   });
 
@@ -552,4 +544,35 @@ it("keeps relationship IDs local to each instance", () => {
     expect(target).not.toBeNull();
     expect(root.contains(target)).toBe(true);
   }
+});
+
+// Only opted-in installations extend the legacy picker. Never emit a local pairing to the cloud launcher.
+it("offers both Qwen combinations after the existing pairs and supports keyboard selection",async()=>{
+  const local = vi.fn(), cloud = vi.fn();
+  const {container} = render(<CouncilToggle enabled pairing="claude+claude" onEnabledChange={vi.fn()} onPairingChange={cloud}
+    localReviewers={["codex","claude"]} onLocalPairing={local}/>);
+  fireEvent.click(screen.getByTestId("pairing-trigger"));
+  const options = screen.getAllByRole("option");
+  expect(options).toHaveLength(4);
+  expect(options[2]).toHaveTextContent("Local Qwen + Codex");
+  expect(options[3]).toHaveTextContent("Local Qwen + Claude");
+  const {axe} = await import("vitest-axe");
+  expect(await axe(container)).toHaveNoViolations();
+  const list = screen.getByRole("listbox");
+  fireEvent.keyDown(list,{key:"End"});
+  fireEvent.keyDown(list,{key:"Enter"});
+  expect(local).toHaveBeenCalledWith("claude");
+  expect(cloud).not.toHaveBeenCalled();
+});
+
+// End follows the same availability rules as the arrow keys.
+it("ends at the last available local reviewer",()=>{
+  const local=vi.fn();
+  render(<CouncilToggle enabled pairing="claude+claude" onEnabledChange={vi.fn()} onPairingChange={vi.fn()}
+    localReviewers={["codex"]} onLocalPairing={local}/>);
+  fireEvent.click(screen.getByTestId("pairing-trigger"));
+  const list=screen.getByRole("listbox");
+  fireEvent.keyDown(list,{key:"End"});
+  fireEvent.keyDown(list,{key:"Enter"});
+  expect(local).toHaveBeenCalledWith("codex");
 });

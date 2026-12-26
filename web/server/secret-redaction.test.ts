@@ -108,6 +108,7 @@ describe("redactSecretsInText — true positives per class", () => {
     const covered = new Set<string>();
     const all = [
       ...Object.values(FAKE),
+    "authToken=one.two",
       `A_TOKEN=${FAKE.envValue}`,
       `Bearer ${FAKE.envValue}`,
       `?token=${FAKE.envValue}`,
@@ -252,6 +253,7 @@ function fuzzCorpus(count: number, seed: number): string[] {
 describe("redaction gates — identical output to the pre-gate implementation", () => {
   const corpus = [
     ...Object.values(FAKE),
+    "authToken=one.two",
     `A_TOKEN=${FAKE.envValue}`,
     `Bearer ${FAKE.envValue}`,
     `?token=${FAKE.envValue}`,
@@ -354,4 +356,15 @@ describe("redaction gates — performance on the prod pathological input", () =>
     expect(out).toEqual(history); // nothing secret-shaped — passthrough
     expect(elapsed).toBeLessThan(1_000);
   });
+});
+
+// IDE credentials may be too short to match entropy-based rules.
+it("redacts IDE credentials in status replies, raw and double-encoded JSON", () => {
+  for (const key of ["authToken", "auth_token", "auth-token"]) {
+    const data = { config: { [key]: "x.y" } };
+    expect(redactStructured(data)).toEqual({ config: { [key]: REDACTED_PLACEHOLDER } });
+    const text = JSON.stringify(data);
+    expect(redactSecretsInText(text)).not.toContain("x.y");
+    expect(redactSecretsInText(JSON.stringify(text))).not.toContain("x.y");
+  }
 });

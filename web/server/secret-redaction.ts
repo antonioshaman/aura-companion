@@ -175,6 +175,14 @@ export const SECRET_RULES: readonly RedactionRule[] = [
     re: /([?&](?:token|access_token|api_key|apikey|key)=)[A-Za-z0-9._~+/=-]{16,}/gi,
     replacement: `$1${R}`,
   },
+  // IDE lock credentials can be short and contain punctuation. Cover both
+  // raw NDJSON and a JSON string embedded in a second recording.
+  {
+    name: "ide-auth-token",
+    gate: /auth[_-]?token/i,
+    re: /(\bauth[_-]?token\\?["']?\s*[:=]\s*\\?["']?)(?!\[REDACTED\])[^\s"'\\,}]+/gi,
+    replacement: "$1" + R,
+  },
   // Generic assignment: a name containing KEY / TOKEN / SECRET / PASSWORD /
   // PASSWD / CREDENTIAL, then `=` or `:`, then a high-entropy value. Covers
   // `.env` lines, `export X=…`, systemd `Environment=X=…`, YAML, and JSON
@@ -259,6 +267,7 @@ const ALWAYS_SECRET_KEYS: readonly RegExp[] = [
   /^claude_code_token$/i,
   /^companion_auth_token$/i,
   /^companionAuthToken$/i,
+  /^auth[_-]?token$/i,
   /^oauth[_-]?token$/i,
   /^access[_-]?token$/i,
   /^refresh[_-]?token$/i,

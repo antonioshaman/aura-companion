@@ -6,7 +6,15 @@ export const HOME_DRAFT = "$home";
 export interface Draft { text: string; images: ImageAttachment[]; cwd: string }
 const EMPTY_IMAGES: ImageAttachment[] = [];
 const EMPTY: Draft = { text: "", images: EMPTY_IMAGES, cwd: "" };
+export interface LocalView {
+  model: string;
+  chatId?: string;
+  project: string;
+  agent: boolean;
+  council: string;
+}
 interface DraftState {
+  views: Record<string, LocalView>;
   drafts: Record<string, Draft>;
   epochs: Record<string, number>;
   clear: (key: string, expected?: Draft) => void;
@@ -14,13 +22,13 @@ interface DraftState {
 }
 /** Transient only: source text and attachments never enter localStorage. */
 export const useDraftStore = create<DraftState>((set) => ({
-  drafts: {}, epochs: {},
+  views: {}, drafts: {}, epochs: {},
   clear: (key, expected) => set((s) => {
     if (expected && s.drafts[key] !== expected) return s;
     const drafts = { ...s.drafts }; delete drafts[key];
     return { drafts, epochs: { ...s.epochs, [key]: (s.epochs[key] ?? 0) + 1 } };
   }),
-  reset: () => set((s) => ({ drafts: {}, epochs: Object.fromEntries(Array.from(new Set([...Object.keys(s.drafts), ...Object.keys(s.epochs)])).map((key) => [key, (s.epochs[key] ?? 0) + 1])) })),
+  reset: () => set((s) => ({ views: {}, drafts: {}, epochs: Object.fromEntries(Array.from(new Set([...Object.keys(s.drafts), ...Object.keys(s.epochs)])).map((key) => [key, (s.epochs[key] ?? 0) + 1])) })),
 }));
 
 /** Setters keep React's functional-update contract and are bound to their owner. */

@@ -21,6 +21,11 @@ describe("Playground", () => {
     render(<Playground />);
 
     expect(screen.getByText("Component Playground")).toBeTruthy();
+    // The Local AI preview uses synthetic messages and never calls Ollama.
+    expect(screen.getByText("Local · Free")).toBeTruthy();
+    expect(screen.getByText("Council commands")).toBeTruthy();
+    expect(screen.getByText(/Only run trusted tests/)).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Model download" })).toBeTruthy();
     expect(screen.getByText("Real Chat Stack")).toBeTruthy();
 
     const realChat = screen.getByTestId("playground-real-chat-stack");
