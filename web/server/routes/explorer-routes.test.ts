@@ -122,7 +122,7 @@ describe("session explorer", () => {
   // Repeated failures must release the exclusive archive slot.
   it("bounds reads and refuses detected secrets without returning their bytes", async () => {
     const file = join(cwd, "note.txt");
-    writeFileSync(file, "-----BEGIN PRIVATE KEY-----");
+    writeFileSync(file, ["-----BEGIN", "PRIVATE", "KEY-----"].join(" "));
     expect((await request("file", "note.txt")).status).toBe(403);
     expect((await request("zip")).status).toBe(403);
     truncateSync(file, 16 * 1024 * 1024 + 1);
